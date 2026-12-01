@@ -40,24 +40,12 @@ from ids import config  # noqa: E402
 from ids.evaluation import multiclass_metrics  # noqa: E402
 from ids.schema import feature_columns_from_csv, validate_features  # noqa: E402
 from ids.training import (  # noqa: E402
-    duplicate_groups, evaluate, fit_and_score, grouped_split, make_rf, per_class_group_split, split_coverage,
+    duplicate_groups, evaluate, fit_and_score, grouped_split, make_rf, per_class_group_split, segment_groups,
+    split_coverage,
 )
 
 N_SEGMENTS = 10
 METRICS = ["accuracy", "macro_precision", "macro_recall", "macro_f1", "benign_fpr", "attack_detection_rate"]
-
-
-def segment_groups(meta, n_segments=N_SEGMENTS):
-    """Group = (block, contiguous segment of that block). Block start/length come from the raw train scan."""
-    z = np.load(config.PROCESSED_DIR / "v2_scan_train.npz", allow_pickle=False)
-    codes = z["label_codes"]
-    change = np.r_[True, codes[1:] != codes[:-1]]
-    starts = np.flatnonzero(change)
-    lengths = np.diff(np.r_[starts, len(codes)])
-    block = meta["block_id"].to_numpy()
-    pos = meta["raw_row_index"].to_numpy() - starts[block]
-    segment = np.minimum((pos * n_segments) // lengths[block], n_segments - 1)
-    return block * n_segments + segment
 
 
 def run_three(tag, X, y, groups):
@@ -129,7 +117,7 @@ def main():
     summary.append(d_row)
 
     # (e, f) segment-grouped substitute
-    seg = segment_groups(meta)
+    seg = segment_groups(meta, N_SEGMENTS)
     s_tr, s_val, unsplit = per_class_group_split(y2, seg)
     assert not unsplit, f"classes with a single segment: {unsplit}"
     cov = split_coverage(y2, seg, s_tr, s_val)

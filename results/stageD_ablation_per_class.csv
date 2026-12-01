@@ -1,0 +1,91 @@
+fit,label,precision,recall,f1,support
+all_45,ARP Spoofing,0.8271,0.8524,0.8396,1016
+all_45,DDoS ICMP,1.0000,0.9989,0.9995,936
+all_45,DDoS Publish Flood,0.9990,1.0000,0.9995,978
+all_45,DDoS SYN,1.0000,1.0000,1.0000,1017
+all_45,DDoS TCP,1.0000,0.9980,0.9990,989
+all_45,DDoS UDP,1.0000,0.9972,0.9986,1067
+all_45,DoS Connect Flood,1.0000,1.0000,1.0000,1038
+all_45,DoS ICMP,0.9980,0.9970,0.9975,993
+all_45,DoS Publish Flood,1.0000,1.0000,1.0000,979
+all_45,DoS SYN,1.0000,0.9976,0.9988,1248
+all_45,DoS TCP,1.0000,0.9990,0.9995,964
+all_45,DoS UDP,1.0000,0.9987,0.9993,744
+all_45,Malformed Data,0.9027,0.8937,0.8982,1007
+all_45,OS Scan,0.7496,0.9168,0.8248,1022
+all_45,Ping Sweep,0.9220,0.8784,0.8997,148
+all_45,Port Scan,0.8665,0.6903,0.7684,959
+all_45,Recon VulScan,0.8935,0.8502,0.8713,434
+all_45,benign,0.9350,0.9207,0.9278,984
+no_IAT,ARP Spoofing,0.7333,0.7579,0.7454,1016
+no_IAT,DDoS ICMP,0.6532,0.7083,0.6797,936
+no_IAT,DDoS Publish Flood,0.9959,1.0000,0.9980,978
+no_IAT,DDoS SYN,0.7854,0.8348,0.8093,1017
+no_IAT,DDoS TCP,0.7075,0.7482,0.7273,989
+no_IAT,DDoS UDP,0.8029,0.6832,0.7382,1067
+no_IAT,DoS Connect Flood,1.0000,0.9981,0.9990,1038
+no_IAT,DoS ICMP,0.7008,0.6415,0.6698,993
+no_IAT,DoS Publish Flood,1.0000,0.9990,0.9995,979
+no_IAT,DoS SYN,0.8577,0.8117,0.8341,1248
+no_IAT,DoS TCP,0.7260,0.6815,0.7030,964
+no_IAT,DoS UDP,0.6274,0.7581,0.6865,744
+no_IAT,Malformed Data,0.8359,0.7587,0.7954,1007
+no_IAT,OS Scan,0.5990,0.8346,0.6975,1022
+no_IAT,Ping Sweep,0.8814,0.7027,0.7820,148
+no_IAT,Port Scan,0.6957,0.5005,0.5822,959
+no_IAT,Recon VulScan,0.8537,0.7258,0.7846,434
+no_IAT,benign,0.8409,0.8699,0.8551,984
+no_IAT_Rate_Srate,ARP Spoofing,0.7171,0.8258,0.7676,1016
+no_IAT_Rate_Srate,DDoS ICMP,0.5174,0.9359,0.6664,936
+no_IAT_Rate_Srate,DDoS Publish Flood,0.9959,1.0000,0.9980,978
+no_IAT_Rate_Srate,DDoS SYN,0.7283,0.9095,0.8089,1017
+no_IAT_Rate_Srate,DDoS TCP,0.6376,0.8878,0.7422,989
+no_IAT_Rate_Srate,DDoS UDP,0.9217,0.7395,0.8206,1067
+no_IAT_Rate_Srate,DoS Connect Flood,1.0000,0.9981,0.9990,1038
+no_IAT_Rate_Srate,DoS ICMP,0.7404,0.1752,0.2834,993
+no_IAT_Rate_Srate,DoS Publish Flood,0.9990,0.9990,0.9990,979
+no_IAT_Rate_Srate,DoS SYN,0.9073,0.7212,0.8036,1248
+no_IAT_Rate_Srate,DoS TCP,0.8098,0.4813,0.6038,964
+no_IAT_Rate_Srate,DoS UDP,0.7108,0.9086,0.7976,744
+no_IAT_Rate_Srate,Malformed Data,0.7978,0.7090,0.7508,1007
+no_IAT_Rate_Srate,OS Scan,0.4266,0.2730,0.3329,1022
+no_IAT_Rate_Srate,Ping Sweep,0.8921,0.8378,0.8641,148
+no_IAT_Rate_Srate,Port Scan,0.4377,0.6955,0.5373,959
+no_IAT_Rate_Srate,Recon VulScan,0.6417,0.2765,0.3865,434
+no_IAT_Rate_Srate,benign,0.8000,0.8211,0.8104,984
+no_class_b,ARP Spoofing,0.7500,0.6732,0.7095,1016
+no_class_b,DDoS ICMP,0.6487,0.7062,0.6762,936
+no_class_b,DDoS Publish Flood,0.9848,0.9908,0.9878,978
+no_class_b,DDoS SYN,0.7412,0.7856,0.7628,1017
+no_class_b,DDoS TCP,0.6703,0.6866,0.6783,989
+no_class_b,DDoS UDP,0.7232,0.5951,0.6530,1067
+no_class_b,DoS Connect Flood,0.9981,0.9904,0.9942,1038
+no_class_b,DoS ICMP,0.6968,0.6365,0.6653,993
+no_class_b,DoS Publish Flood,0.9939,0.9969,0.9954,979
+no_class_b,DoS SYN,0.8156,0.7724,0.7934,1248
+no_class_b,DoS TCP,0.6709,0.6535,0.6621,964
+no_class_b,DoS UDP,0.5371,0.6720,0.5970,744
+no_class_b,Malformed Data,0.8913,0.7656,0.8237,1007
+no_class_b,OS Scan,0.6371,0.8004,0.7095,1022
+no_class_b,Ping Sweep,0.8850,0.6757,0.7663,148
+no_class_b,Port Scan,0.6380,0.5255,0.5763,959
+no_class_b,Recon VulScan,0.8422,0.7627,0.8005,434
+no_class_b,benign,0.7024,0.8730,0.7784,984
+class_a_only,ARP Spoofing,0.7832,0.5512,0.6470,1016
+class_a_only,DDoS ICMP,0.5184,0.9338,0.6667,936
+class_a_only,DDoS Publish Flood,0.9848,0.9908,0.9878,978
+class_a_only,DDoS SYN,0.6438,0.3786,0.4768,1017
+class_a_only,DDoS TCP,0.5130,0.9596,0.6685,989
+class_a_only,DDoS UDP,0.6407,0.9410,0.7623,1067
+class_a_only,DoS Connect Flood,0.9866,0.9952,0.9909,1038
+class_a_only,DoS ICMP,0.7407,0.1813,0.2913,993
+class_a_only,DoS Publish Flood,0.9710,0.9928,0.9818,979
+class_a_only,DoS SYN,0.6204,0.8237,0.7077,1248
+class_a_only,DoS TCP,0.6200,0.0643,0.1165,964
+class_a_only,DoS UDP,0.7298,0.2433,0.3649,744
+class_a_only,Malformed Data,0.8777,0.7766,0.8240,1007
+class_a_only,OS Scan,0.4533,0.1282,0.1998,1022
+class_a_only,Ping Sweep,0.8500,0.8041,0.8264,148
+class_a_only,Port Scan,0.4117,0.8196,0.5481,959
+class_a_only,Recon VulScan,0.4035,0.3180,0.3557,434
+class_a_only,benign,0.6338,0.8089,0.7107,984

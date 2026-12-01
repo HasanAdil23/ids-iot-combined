@@ -587,3 +587,75 @@ Demo runs (REPLAY, v2 model on v2 test rows, 200 records/s, default policy, 5.0 
 Compared with the v1 demo runs (63 / 400 / 68), the benign phases raise about half as many alerts. Both the model and
 the benign rows changed (the scenarios now sample from `test_multiclass_v2.csv`), so this is not a model comparison.
 These are test rows: nothing was tuned on them. In `demo_mqtt`, 2 of the 400 MQTT attack rows raised no alert.
+
+## Stage D: feature-parity research (2026-12-01, IN PROGRESS: findings presented, live set not yet decided)
+
+Plan approved with four user additions: PCAP sizes, a class-(a)-only ARP fit, an "own extractor" option, and effort +
+risk for every option. No retraining, no bundle change, no test-set model use.
+
+### Sources (details and links in `docs/FEATURES.md`)
+- **S1, CICIoMT2024 page:** no definitions, no code; PCAPs behind a request form; no sizes.
+- **S2, CICIoMT2024 preprint (Preprints.org, doi:10.20944/preprints202402.0898.v1):**
+  - DPKT on tcpdump-split chunks; per-packet values **averaged over windows of 10 packets** (benign, ARP, recon,
+    Malformed) **or 100** (all floods);
+  - train/test = 80/20 **of PCAP files**;
+  - Table 5 one-line definitions of 44 features.
+- **S3, CICIoT2023 paper (Sensors 2023):** the same feature table; `Duration` = TTL.
+- **Not found:** CIC extractor code (S4 mentions "supplementary material" but gives no link). The published journal
+  version of S2 is paywalled and was not read.
+
+### IAT (`results/stageD_iat_decoded.csv`)
+- In all 7 window-10 classes, 47–51% of rows have IAT ≈ 1.694 × 10⁸, and **IAT × 10 decodes to a Unix time**. The
+  rest are real sub-second gaps (median 0.0004 s overall).
+- Decoded spans (train): benign 2023-09-13 14:21 → 09-14 12:23; ARP 09-06 17:28 → 19:11; Malformed 08-28 14:40 → 14:46.
+  **Every test span starts at the second the train span ends.**
+- So IAT is a capture-clock artifact, and train/test is a split in time within one session per class. That explains
+  the D0 adversarial AUC (0.971 → 0.795 without IAT).
+- The floods (window 100) are on the same scale (4.5–10.2 × 10⁷) but don't decode with one factor. Not used.
+- Provenance check only: just the IAT column of `test_multiclass_v2.csv` was read. No model or choice used it.
+
+### Other features (`results/stageD_time_dependence.csv` plus value ranges)
+- Class (b), 9 features: clock / state / batching / fingerprint.
+  - `Header_Length`: benign median 167,544. S2 says "length of the packet header", so the definition is contradicted.
+  - `rst_count`: max 9,568, so it accumulates beyond the window. `fin_count`, `ack_count`, `syn_count`: flow state.
+  - `Number`, `Weight`: near-fixed per class group.
+  - `Duration`: TTL, a lab-host fingerprint.
+- Class (c), 12 features with unsourced formula or scope.
+  - `Srate = Rate` in 100% of rows; `Drate = 0` in 100%.
+  - `Variance` takes values in [0, 1] (not a ratio).
+- Class (a), 24 per-packet features. `LLC = IPv` in 100% of rows.
+- The within-capture drift test does not single out class (b): IAT median KS is only 0.18. It cannot see session
+  effects, so the classes rest on definitions and value ranges.
+
+### Ablation (ADR-009 segment-grouped split, analysis-only fits, `results/stageD_ablation*.csv`)
+all 45: 0.9456 / 7.93% · no IAT: 0.7826 / 13.01% · no IAT+Rate+Srate: 0.7207 / 17.89% · no class b: 0.7572 / 12.70% ·
+class a only: 0.6182 / 19.11% (macro F1 / benign FPR). The all-45 and no-IAT rows reproduce the D0 numbers exactly, which
+confirms the split is the same after moving `segment_groups` into `ids/training.py`.
+
+### ARP vs benign (validation segments, `results/stageD_arp_*.csv`)
+- ARP flag non-zero: 5.0% of ARP Spoofing rows vs 5.0% of benign rows.
+- Binary RF ROC AUC: 0.984 (45 features), 0.952 (no IAT), 0.852 (class a only).
+- No exact duplicates. 6.7% of ARP rows lie within benign's median nearest-neighbour distance.
+- Interpretation in ADR-012: the class captures the traffic mix of that capture hour, not the spoofing mechanism.
+
+### PCAPs
+- PCAPs exist per class (`WiFi_and_MQTT/attacks/{train,test}`), but only through the CIC request form.
+- **Sizes per class or category: UNKNOWN** (not listed anywhere public). Nothing was downloaded.
+
+### Code
+- `ids/training.py`: `segment_groups` (and its pure core `segment_groups_from_codes`), moved from
+  `scripts/compare_v2_validation.py` (now imports it). Checked to give identical groups.
+- `scripts/analyze_stage_d.py` (parts `iat`, `drift`, `ablation`, `arp`).
+- `tests/test_training.py`: +1 test.
+
+Commands run:
+```
+conda run -n ciciomt python scripts/analyze_stage_d.py --parts iat drift
+conda run -n ciciomt python scripts/analyze_stage_d.py --parts drift ablation arp   # 5 + 3 RF fits, < 1 min
+conda run -n ciciomt python -m pytest -q                                            # 55 passed in 6.42s
+```
+
+### Decisions pending (user)
+- ADR-011 (drop IAT from any LIVE model): PROPOSED.
+- ADR-012 (live feature set: options A–D, ARP monitor, DoS/DDoS merge): PROPOSED.
+- Whether to request the CIC PCAPs (option C, or a parity test for A/B).

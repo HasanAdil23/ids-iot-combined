@@ -116,3 +116,26 @@ def split_coverage(y, groups, train_idx, val_idx):
     }).fillna(0).astype(int)
     table["val_share"] = (table["val_rows"] / (table["train_rows"] + table["val_rows"])).round(3)
     return table.sort_index()
+
+
+def segment_groups_from_codes(label_codes, block_id, raw_row_index, n_segments=10):
+    """Group = (block, contiguous segment of that block). Moved unchanged from scripts/compare_v2_validation.py.
+
+    label_codes: label code of every raw train row in file order (from v2_scan_train.npz). A block is a run of equal
+    codes. Each sampled row (block_id, raw_row_index) goes to one of n_segments equal-length stretches of its block.
+    """
+    codes = np.asarray(label_codes)
+    change = np.r_[True, codes[1:] != codes[:-1]]
+    starts = np.flatnonzero(change)
+    lengths = np.diff(np.r_[starts, len(codes)])
+    block = np.asarray(block_id)
+    pos = np.asarray(raw_row_index) - starts[block]
+    segment = np.minimum((pos * n_segments) // lengths[block], n_segments - 1)
+    return block * n_segments + segment
+
+
+def segment_groups(meta, n_segments=10):
+    """ADR-009 groups for the v2 train sample. `meta` is train_multiclass_v2_meta.csv (block_id, raw_row_index)."""
+    from ids.config import PROCESSED_DIR
+    z = np.load(PROCESSED_DIR / "v2_scan_train.npz", allow_pickle=False)
+    return segment_groups_from_codes(z["label_codes"], meta["block_id"], meta["raw_row_index"], n_segments)

@@ -1,0 +1,4 @@
+features,n_features,val_roc_auc,benign_pred_arp_rate,arp_recall,n_val_benign,n_val_arp,top5_importances
+all_45,45,0.9844,0.0600,0.9547,984,1016,IAT=0.131;Srate=0.128;Rate=0.127;rst_count=0.121;Header_Length=0.115
+no_IAT,44,0.9523,0.1026,0.8563,984,1016,Header_Length=0.152;Srate=0.135;Rate=0.133;rst_count=0.124;psh_flag_number=0.061
+class_a_only,24,0.8521,0.1453,0.7156,984,1016,Tot size=0.392;psh_flag_number=0.191;HTTPS=0.114;UDP=0.066;Protocol Type=0.063

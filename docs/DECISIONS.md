@@ -227,3 +227,73 @@ Short ADR-style records. Newest at the bottom. Each entry: **Context → Decisio
     checked to be byte-identical to this bundle).
   - `rf200_v2_full` is 30.4 MB on disk (v1: 23.5 MB). Its latency and RAM have not been measured.
   - The t = 0.70 threshold was not re-checked for this model (ADR-004 update). Both models still use IAT.
+
+## ADR-011: IAT is a capture-clock artifact and is excluded from any LIVE model
+
+- **Date / stage:** 2026-12-01, Stage D. **Status: PROPOSED.** It applies the rule set in the Stage D brief ("if it
+  can't be reproduced meaningfully on live traffic, the live model must drop it"); awaiting user confirmation.
+- **Context:**
+  - S2 and S3 (`docs/FEATURES.md`) define IAT as the time since the previous packet.
+  - The data contradicts that (`results/stageD_iat_decoded.csv`). In all 7 window-10 classes, about half the rows
+    have IAT ≈ 1.694 × 10⁸, and IAT × 10 decodes to a Unix time in Aug–Sep 2023. For each class that time is a
+    narrow interval: benign 2023-09-13 14:21 – 09-14 12:23, ARP Spoofing 2023-09-06 17:28 – 19:11.
+  - The test rows start at the exact second the train rows end, for every one of those classes. The window-100 flood
+    classes are on the same timestamp scale (4.5–10.2 × 10⁷).
+  - S2 says train/test = 80/20 of PCAP files, so IAT tells the model *when* and *in which file* a row was captured.
+- **Decision (proposed):** no LIVE model uses IAT. Live traffic has a different clock, so the value cannot be
+  reproduced meaningfully.
+- **Consequences:**
+  - On the ADR-009 split, dropping IAT costs macro F1 0.9456 → 0.7826 and raises benign FPR 7.93% → 13.01%
+    (`results/stageD_ablation.csv`, same numbers as D0).
+  - The DoS↔DDoS pairs suffer most: DoS ICMP F1 0.998 → 0.670, DDoS ICMP 1.000 → 0.680, DoS TCP 1.000 → 0.703
+    (`results/stageD_ablation_per_class.csv`).
+  - The REPLAY models (`rf200_full`, `rf200_v2_full`) still use IAT. Replay results must be described as depending on
+    a capture-time feature.
+
+## ADR-012: live feature set and ARP handling: options (no decision yet)
+
+- **Date / stage:** 2026-12-01, Stage D. **Status: PROPOSED, options only. The user decides.** No retraining done;
+  no bundle changed.
+- **Context:** `docs/FEATURES.md` sorts the 45 features into three classes:
+  - (a) 24 per-packet header features, reproducible live;
+  - (b) 9 clock-, state-, batching- or fingerprint-dependent features;
+  - (c) 12 features with unsourced formula or flow scope.
+
+  Validation results (ADR-009 split; `results/stageD_ablation.csv`):
+
+  | feature set | n | macro F1 | benign FPR | benign → ARP |
+  |---|---|---|---|---|
+  | all 45 (replay only) | 45 | 0.9456 | 7.93% | 51 / 984 |
+  | no IAT | 44 | 0.7826 | 13.01% | 81 |
+  | no IAT, Rate, Srate | 42 | 0.7207 | 17.89% | 113 |
+  | no class (b) = a + c | 36 | 0.7572 | 12.70% | 71 |
+  | class (a) only | 24 | 0.6182 | 19.11% | 71 |
+
+- **ARP findings** (validation segments, `results/stageD_arp_*.csv`):
+  - The ARP flag is non-zero in 5.0% of ARP Spoofing rows and 5.0% of benign rows. So the ARP Spoofing rows hold no
+    more ARP packets than benign rows; they are mostly the re-routed IP traffic.
+  - Even so, they are separable from benign: binary RF ROC AUC 0.984 with all 45 features, 0.952 without IAT, 0.852
+    with class (a) only. No exact duplicates, and only 6.7% of ARP rows lie within benign's median nearest-neighbour
+    distance.
+  - The separating features are traffic-mix and capture-state features (Rate/Srate, rst_count, Header_Length, packet
+    size, UDP share), not anything about IP–MAC bindings.
+  - Interpretation (inferred): the class learns *what traffic was running during the ARP capture*, not ARP spoofing
+    itself. The original hypothesis ("ARP rows look like benign rows") is **not** supported in that literal form. The
+    conclusion it led to still holds: the flow model cannot see the spoofing mechanism.
+- **Options.** Effort figures are rough planning guesses in working days, not measurements.
+
+  | option | what | validation evidence | effort | main risk |
+  |---|---|---|---|---|
+  | A. class (a) only | own live extractor for 24 per-packet features (window mean); retrain on the CIC CSVs | macro F1 0.618, benign FPR 19.1% | 4–6 d | weak, noisy model; window size (10 vs 100 per class) and the application-protocol port rule are UNKNOWN, so parity still unproven |
+  | B. no class (b) (a + c) | as A plus 12 class-(c) statistics (rates, length stats, Magnitue/Radius/Covariance/Variance) | 0.757, 12.7% | 6–9 d | class-(c) formulas and flow scope are unsourced; our version may differ silently and nothing can prove parity without PCAPs |
+  | C. own extractor on CIC PCAPs | download the WiFi_and_MQTT `attacks/{train,test}` PCAPs; run *our* extractor (relative timing only, no state across files); retrain on its output; run the same code live, so parity holds by construction | none yet (new data) | 10–15 d | PCAP access is via a request form and sizes are UNKNOWN (likely tens of GB; floods ≈ rows × 100 packets); processing time (hours to a day in Python, may need subsampling); per-file labels include background benign traffic (label noise); results no longer comparable with published CICIoMT2024 numbers |
+  | D. no live ML | keep the 45-feature model for REPLAY only; LIVE = ARP monitor + simple rate rules | n/a | 2–4 d | the ML part of the FYP is not demonstrated on live traffic |
+
+- **Add-ons for any option:**
+  - **Rule-based ARP monitor** (alert on IP–MAC binding changes for known hosts, gratuitous-ARP bursts): 1–2 d. Risk:
+    needs an allowlist of known bindings and only sees ARP on the monitored segment.
+  - **Merge DoS/DDoS per protocol** (e.g. "ICMP flood"): a per-window vector cannot count attacker sources, and without
+    IAT these pairs collapse. Must be checked on validation before adopting: 0.5 d.
+- **Recommendation:** C if the PCAPs can be obtained at a manageable size (the user submits the CIC form). Otherwise A
+  with the ARP monitor and merged DoS/DDoS classes. In both cases, keep the 45-feature model for clearly labelled
+  REPLAY only.

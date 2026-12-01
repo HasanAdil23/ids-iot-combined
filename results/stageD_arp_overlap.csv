@@ -1,0 +1,2 @@
+n_val_arp,arp_val_exact_dup_of_any_benign_row,benign_val_nn_dist_median,arp_val_nn_dist_median,arp_val_frac_within_benign_median_nn_dist,benign_val_frac_within_benign_median_nn_dist,arp_val_frac_ARP_flag_nonzero,benign_val_frac_ARP_flag_nonzero,note
+1016,0,0.1485,2.2147,0.0669,0.5000,0.0502,0.0498,"NN distance = Euclidean on features standardised on benign train segments, 44 features (no IAT)"

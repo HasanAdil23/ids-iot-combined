@@ -111,6 +111,50 @@ Last updated: 2026-12-01, after the Stage D0 decisions (ADR-009 accepted, ADR-01
 - **Why it matters:** the benign→ARP problem is not an artifact of the first-N sampling. It supports investigating
   the Stage D hypothesis (rule-based ARP monitor).
 
+### F11. IAT is the capture clock, not an inter-arrival time (Stage D)
+- **Numbers:** in each of the 7 window-10 classes, about half the rows have IAT ≈ 1.694 × 10⁸. IAT × 10 decodes to a
+  Unix time in Aug–Sep 2023, for example benign 2023-09-13 14:21 → 09-14 12:23 (train). For every one of those
+  classes, the test rows start at the exact second the train rows end (`results/stageD_iat_decoded.csv`).
+- The CICIoMT2024 preprint defines IAT as the gap to the previous packet and splits train/test by PCAP file
+  (`docs/FEATURES.md`, S2). The data contradicts that definition.
+- **Why it matters:** the model's top feature tells it *when* a row was captured. A live clock is different, so IAT
+  cannot be used live (ADR-011, proposed). This also explains the D0 session separability (F6).
+
+### F12. Several other features also depend on capture state or the lab setup (Stage D)
+- **Numbers:**
+  - `Header_Length` has a benign median of 167,544, but the paper calls it "length of the packet header".
+  - `rst_count` reaches 9,568 although rows average 10-packet windows.
+  - `Number` and `Weight` take near-fixed values per class group.
+  - `Srate` equals `Rate` in every row, and `Drate` is always 0.
+
+  (`docs/FEATURES.md`; v2 train.)
+- **Why it matters:** only 24 of 45 features are plain per-packet header values that can be reproduced live. The
+  formulas for 12 more are not published (the CIC extractor code was not found).
+
+### F13. Reproducible-only feature sets cost a lot of accuracy (Stage D, validation only)
+- **Numbers** (ADR-009 split, `results/stageD_ablation.csv`, macro F1 / benign FPR):
+
+  | feature set | macro F1 / benign FPR |
+  |---|---|
+  | all 45 | 0.9456 / 7.93% |
+  | no IAT | 0.7826 / 13.01% |
+  | no class (b) | 0.7572 / 12.70% |
+  | class (a) only | 0.6182 / 19.11% |
+
+  The DoS↔DDoS pairs collapse without IAT, e.g. DoS ICMP F1 0.998 → 0.670 (`results/stageD_ablation_per_class.csv`).
+- **Why it matters:** the published-style accuracy depends on features we cannot reproduce. An honest live model will
+  score much lower, and per-window features cannot count attacker sources (DoS vs DDoS).
+
+### F14. ARP Spoofing rows contain no more ARP packets than benign rows (Stage D, validation only)
+- **Numbers:**
+  - The ARP flag is non-zero in 5.0% of ARP Spoofing rows and 5.0% of benign rows.
+  - The classes are still separable: binary ROC AUC 0.984 (45 features), 0.952 (no IAT), 0.852 (class a only).
+  - Only 6.7% of ARP rows lie within benign's typical nearest-neighbour distance.
+
+  (`results/stageD_arp_separability.csv`, `results/stageD_arp_overlap.csv`, `results/stageD_arp_features.csv`.)
+- **Why it matters:** the classifier separates ARP rows by the traffic mix of that capture, not by the spoofing
+  mechanism. A rule-based ARP monitor (IP–MAC bindings) is the candidate for live ARP detection (ADR-012, proposed).
+
 ---
 
 ## 2. Figures and tables available
@@ -138,6 +182,11 @@ Last updated: 2026-12-01, after the Stage D0 decisions (ADR-009 accepted, ADR-01
 | `results/stageD0_per_class.csv` | per-class precision/recall/F1 for every D0 validation fit | D0 |
 | `results/stageD0_split_coverage.csv` | groups and train/val rows per class for the block and segment splits | D0 |
 | `results/stageD0_test_v2_metrics.json`, `_per_class.csv`, `_confusion_matrix.csv` | v2-trained model on v2 test subset (report only) | D0 |
+| `results/stageD_iat_decoded.csv` | IAT decoded as capture time per class, train and test spans | D |
+| `results/stageD_time_dependence.csv` | per-feature within-capture drift (KS, Spearman vs row position), live class | D |
+| `results/stageD_ablation.csv`, `_per_class.csv` | RF200 validation scores for 5 feature sets (ADR-009 split) | D |
+| `results/stageD_arp_features.csv`, `_separability.csv`, `_overlap.csv` | benign vs ARP Spoofing distributions, binary AUC, overlap | D |
+| `docs/FEATURES.md` | 45-feature table with sources, aggregation unit, live classes | D |
 
 ### Earlier work (before the IDS stages)
 | path | what it shows |
@@ -171,8 +220,10 @@ Last updated: 2026-12-01, after the Stage D0 decisions (ADR-009 accepted, ADR-01
 - **v2 replay model not fully evaluated in replay.** The full-test REPLAY report (Stage C) is for the v1 model. The v2
   model's test numbers come from the report-only Stage D0 evaluation of an identically configured fit
   (`results/stageD0_test_v2_metrics.json`). Its latency and RAM are not measured (30.4 MB on disk).
-- **Feature validity.** IAT appears to be a capture-clock artifact (F4). The definitions of the 45 features have not
-  yet been checked against primary sources (Stage D). No live features exist yet.
+- **Feature validity.** IAT is a capture-clock artifact (F11). 9 features depend on capture state, batching or the lab
+  hosts, and 12 have unpublished formulas (F12, `docs/FEATURES.md`). The definitions come from the CICIoMT2024
+  *preprint* (the journal version was not read). The CIC extractor code was not found, so parity with any live
+  extractor cannot be proven yet. No live features exist yet.
 - **Replay ≠ live.** All results stream pre-computed dataset rows. They say nothing about live traffic, the Pi, MQTT
   over mTLS, or the Cloudflare Tunnel path.
 - **Uncalibrated probabilities.** `max_proba` / `attack_proba` are model scores, not confidences (F5).
@@ -252,3 +303,21 @@ sample instead of the first-N v1 sample (ADR-010). We changed the sample because
 A: A false block could delay cardiac telemetry, so blocking is a safety issue. The system is detection-only until
 Stage G, and then starts in dry-run mode with an allowlist, a time limit on blocks and a kill switch, in an isolated lab
 network only.
+
+**Q: What is IAT in this dataset, and why did you drop it?**
+A: The paper defines it as the time since the previous packet, but about half the rows in the window-10 classes hold
+a value that, multiplied by 10, is a Unix timestamp from the capture days. Each class sits in its own time interval,
+and the test rows continue exactly where the train rows stop (`results/stageD_iat_decoded.csv`). So IAT tells the
+model *when* a row was captured. Live traffic has a different clock, so the feature cannot carry over. Dropping it
+costs about 16 points of macro F1 on validation (`results/stageD_ablation.csv`), and we report that cost.
+
+**Q: Why not just use the 45 features live?**
+A: Only 24 are plain per-packet values we can reproduce. The others depend on the capture clock, on flow state that
+accumulates from the start of a capture file, or on formulas that are not published (`docs/FEATURES.md`). Feeding the
+model features computed differently from its training data would give meaningless predictions.
+
+**Q: Why does benign traffic get flagged as ARP Spoofing?**
+A: In the dataset, ARP Spoofing rows contain ARP packets no more often than benign rows (5.0% vs 5.0%). They are
+mostly ordinary traffic recorded during the attack, so the classifier learns that capture's traffic mix, not the
+spoofing itself (`results/stageD_arp_*.csv`). The spoofing mechanism (changed IP–MAC bindings) is better caught by
+a simple rule-based ARP monitor.
