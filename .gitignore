@@ -11,3 +11,5 @@ __pycache__/
 results/ids_alerts.sqlite
 results/ids_alerts_*.csv
 *.keras
+# old cross-dataset study XGBoost models (JSON format)
+models/*_xgboost.json
