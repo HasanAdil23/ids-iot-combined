@@ -140,7 +140,7 @@ results/
 ```
 # run python:   conda run -n ciciomt python ...      (verified Stage 0; env python = C:\Users\E16\miniconda3\envs\ciciomt\python.exe)
 #               never bare `python`: PATH also has an Espressif python and the WindowsApps stub
-# run tests:    conda run -n ciciomt python -m pytest -q   (pytest NOT yet installed in ciciomt, as of Stage 0)
+# run tests:    conda run -n ciciomt python -m pytest -q   (pytest 9.1.1)
 # shell in use: Git Bash (PowerShell also available)
 # versions:     Python 3.10.21, scikit-learn 1.7.2, pandas 2.3.3, numpy 2.2.6, joblib 1.6.0, xgboost 3.2.0, scipy 1.15.3
 ```

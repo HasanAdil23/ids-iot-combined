@@ -125,6 +125,24 @@ the full test sample agree with the earlier ~84% (small differences are fine if 
 
 ---
 
+## Stage D0 — Random re-sample (runs before the Stage D IAT investigation)
+
+**Why:** Stage 0 found that `create_binary_sample.py` keeps the *first* N rows of each class in raw-file order.
+Each class sample is therefore one contiguous stretch of a capture, which can exaggerate capture-time artifacts such
+as IAT.
+
+**Do:**
+- Build new, seeded, randomly sampled train/test files from `data/raw/kaggle_ciciomt2024/{train,test}.csv`, reading
+  the raw files **read-only and in chunks** (`chunksize`). Use the same caps (≤5,000 per class for train, ≤1,000 for
+  test) and `random_state=42`.
+- Save them under **new names** (`train_multiclass_v2.csv`, `test_multiclass_v2.csv`). **Never overwrite** the current
+  samples.
+- Record the per-class counts, file SHA-256s and the sampling method in `PROGRESS.md`.
+
+**Stop and ask:** this touches raw data and may run for a long time. Get approval before running it.
+
+---
+
 ## Stage D — Feature-parity research (gates all LIVE work)
 
 **Goal:** know exactly how each of the 45 features is computed, so live traffic can be turned into the same vectors.

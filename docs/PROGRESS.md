@@ -77,7 +77,7 @@ All of them use relative paths, so they must be run from the repo root. All matc
 | analyze_confusion.py | RF100 trained, then the top-15 off-diagonal confusion pairs on test | → stdout | Yes |
 | tune_random_forest_multiclass.py (untracked) | 4 RF configs scored **on test** | → `results/random_forest_tuning_results.csv` | Yes. The CSV values match the handoff (RF200: acc 0.84458, macro F1 0.83036). |
 | analyze_feature_importance.py (untracked) | RF200 on the full train, then impurity importances | → `results/random_forest_feature_importance.csv` | Yes. Top 10 match the handoff (IAT 0.2168 …). |
-| experiment_feature_selection.py | — | — | **Does not exist** in the repo. `results/feature_selection_results.csv` does not exist either. |
+| experiment_feature_selection.py | — | — | **Not present in repo** (decision 2026-12-01: noted and moved on; may be added later). `results/feature_selection_results.csv` does not exist either. |
 
 ### Feature contract (45 features, file order)
 
@@ -205,5 +205,6 @@ conda run -n ciciomt python <scratch>/audit3.py   # dups per class, train/test o
 
 - IAT artifact (Stage D, but it affects how much the Stage A–C metrics mean).
 - Within-file duplicates inflate the scores and make a random validation split leak (the same vector lands in both halves).
-- pytest needs installing before Stage A tests.
-- What to do with the untracked `tune_random_forest_multiclass.py`, `analyze_feature_importance.py` and their result CSVs.
+- ~~pytest needs installing~~ Resolved: pytest 9.1.1 installed in `ciciomt` (2026-12-01). sklearn/numpy/pandas unchanged.
+- ~~Untracked tuning/importance scripts~~ Resolved: committed by the user in `84b2a56`.
+- First-N-in-file-order sampling: parked. Becomes Stage D0 (random resample into `*_v2.csv`). See the roadmap.
