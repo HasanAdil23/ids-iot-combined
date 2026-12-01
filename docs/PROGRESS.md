@@ -1,0 +1,209 @@
+# PROGRESS
+
+All numbers below come from commands run in this repo. Where a number is copied from the handoff and was not re-run,
+it is marked "(handoff, not re-run)".
+
+---
+
+## Stage 0: repo audit (2026-12-01)
+
+No code was created or changed. The data files were read only. Throwaway audit scripts were kept outside the repo.
+
+### Environment
+
+| Item | Value |
+|---|---|
+| Shell used by Claude Code | Git Bash (PowerShell is also available) |
+| Python command | `conda run -n ciciomt python ...`. Works. Interpreter: `C:\Users\E16\miniconda3\envs\ciciomt\python.exe` |
+| Python | 3.10.21 (Anaconda, MSC v.1942 64-bit) |
+| scikit-learn | 1.7.2 |
+| pandas | 2.3.3 |
+| numpy | 2.2.6 |
+| joblib | 1.6.0 |
+| xgboost | 3.2.0 |
+| scipy | 1.15.3 |
+| pytest | **not installed** in `ciciomt` (needed from Stage A) |
+
+Note: `where python` inside the env also lists `C:\Espressif\tools\python\python.exe` and the WindowsApps stub, so
+always use `conda run -n ciciomt` or the full env path. Never use bare `python`.
+
+### Git
+
+- Branch `main`. `git rev-list --left-right --count main...origin/main` gave `0 0`, so the branch is **in sync with
+  origin/main** according to the last fetch (no fetch was run). The handoff said "ahead by 2".
+- Last commit: `bb52b7b Fixed dataset ignore rules`.
+- Untracked: `CLAUDE.md`, `START_HERE_prompts.md`, `analyze_feature_importance.py`, `tune_random_forest_multiclass.py`,
+  `docs/`, `results/random_forest_feature_importance.csv`, `results/random_forest_tuning_results.csv`.
+- `.gitignore` matches the handoff (`/data/`, `__pycache__/`, `*.py[cod]`, `.venv/`, `*.joblib`, `*.pkl`, `*.model`, `*.npy`).
+  Still, `models/*.pkl` are **tracked** (committed before the ignore rule). They come from earlier binary-classification
+  work (README "cross-dataset generalization study", notebooks 01–19), not from the CICIoMT multiclass IDS work.
+
+### Tree (data contents: names and sizes only)
+
+- Root scripts: 15 `.py` files (listed below).
+- `models/`: 12 earlier-project models (`ciciomt2024_*` and `ciciot2023_*`: `.keras`, `.pkl`, `.json`). There is no IDS model bundle.
+- `notebooks/`: 19 notebooks from the earlier study. `02_preprocessing_ciciot2023.ipynb` is 0 bytes.
+- `results/`: earlier-study charts and CSVs, plus `random_forest_tuning_results.csv` and `random_forest_feature_importance.csv`.
+- `data/raw/kaggle_ciciomt2024/`: `train.csv` 1,702,436,224 B, `test.csv` 377,916,846 B (not opened).
+- `data/processed/ciciomt2024/` (SHA-256 recorded for Stage A metadata):
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| train_multiclass.csv | 21,388,373 | f88627760386decccf3dd00de173ae38873de9d473718a150fd15043ce4aa47e |
+| test_multiclass.csv | 4,352,653 | 60dbc5a26e2bac33a26ce78c5b2d167a554575d2573e80897eb72e76ee7f851f |
+| train_binary.csv | 21,388,373 | 2e92e3dbc522c58fbebadf7e4d56ae47925e6d9eca740e12099e514cda1321b8 |
+| test_binary.csv | 4,352,653 | 1495cdd5831b6735b6093bc85b537ba6c79c2f165981e591fee63851cff63382 |
+| train_binary_balanced.csv | 2,653,915 | e1ff2cdc27864693fb6d3d6eb52e1a88447be0b89de58315ac599a272f92d95c |
+| test_binary_balanced.csv | 523,699 | 243018b6c9221aad11cabbe2ec3ab5497e1c4773ce2509df41f0144fcefe4b2b |
+
+### Root scripts
+
+All of them use relative paths, so they must be run from the repo root. All match the handoff's description unless noted.
+
+| Script | What it does | In → Out | Matches handoff? |
+|---|---|---|---|
+| check_classes.py | Counts labels in raw train (chunks of 200k, `usecols=["label"]`) | raw train.csv → stdout | Yes |
+| check_test_classes.py | Same for raw test | raw test.csv → stdout | Yes |
+| create_binary_sample.py | Streams the raw file and keeps the **first** ≤5,000 (train) / ≤1,000 (test) rows of each label **in file order** (`head`), adds `binary_label`, then shuffles (seed 42) | raw → `train_binary.csv`, `test_binary.csv` | Partly. The name says "binary", but the output is the 18-class capped sample. Sampling is not random. |
+| create_balanced_binary_sample.py | 5k benign + 5k attack split evenly over 17 attack classes (train), and 1k + 1k (test) | `*_binary.csv` → `*_binary_balanced.csv` | Yes |
+| check_features.py | Shape/NaN/inf/dtype check on the balanced binary files | → stdout | Yes |
+| train_random_forest.py | Binary RF100 on the balanced files | → stdout | Yes |
+| train_xgboost.py | Binary XGB (100 trees, depth 6, lr 0.1) on the balanced files | → stdout | Yes |
+| create_multiclass_sample.py | Caps each class at 5,000/1,000 from `*_binary.csv` and reshuffles | → `*_multiclass.csv` | Partly. The caps are already met, so the output has **the same rows** as `*_binary.csv` in a different order (checked: identical row multisets). |
+| check_multiclass_features.py | NaN/inf/dtype check on the multiclass files | → stdout | Yes |
+| train_random_forest_multiclass.py | RF100 18-class, train → **test** | → stdout | Yes |
+| train_xgboost_multiclass.py | XGB 18-class with LabelEncoder | → stdout | Yes |
+| check_train_test_overlap.py | Exact 45-feature row overlap train↔test | → stdout | Yes |
+| analyze_confusion.py | RF100 trained, then the top-15 off-diagonal confusion pairs on test | → stdout | Yes |
+| tune_random_forest_multiclass.py (untracked) | 4 RF configs scored **on test** | → `results/random_forest_tuning_results.csv` | Yes. The CSV values match the handoff (RF200: acc 0.84458, macro F1 0.83036). |
+| analyze_feature_importance.py (untracked) | RF200 on the full train, then impurity importances | → `results/random_forest_feature_importance.csv` | Yes. Top 10 match the handoff (IAT 0.2168 …). |
+| experiment_feature_selection.py | — | — | **Does not exist** in the repo. `results/feature_selection_results.csv` does not exist either. |
+
+### Feature contract (45 features, file order)
+
+Train and test multiclass (and all 4 other processed files) have **identical** 47-column headers in the same order:
+45 features + `label` + `binary_label`. All 45 are numeric, with 0 NaN and 0 inf in both multiclass files.
+
+```
+ 1 Header_Length    13 cwr_flag_number  25 TCP        37 Std
+ 2 Protocol Type    14 ack_count        26 UDP        38 Tot size
+ 3 Duration         15 syn_count        27 DHCP       39 IAT
+ 4 Rate             16 fin_count        28 ARP        40 Number
+ 5 Srate            17 rst_count        29 ICMP       41 Magnitue
+ 6 Drate            18 HTTP             30 IGMP       42 Radius
+ 7 fin_flag_number  19 HTTPS            31 IPv        43 Covariance
+ 8 syn_flag_number  20 DNS              32 LLC        44 Variance
+ 9 rst_flag_number  21 Telnet           33 Tot sum    45 Weight
+10 psh_flag_number  22 SMTP             34 Min
+11 ack_flag_number  23 SSH              35 Max
+12 ece_flag_number  24 IRC              36 AVG
+```
+Note the spaces in `Protocol Type`, `Tot sum` and `Tot size`, and the dataset's own spelling `Magnitue`.
+
+### Labels (exact strings, from the data)
+
+`binary_label` is present and consistent (`label == "benign"` ⇔ `binary_label == 0`) in both files.
+
+| label | train_multiclass | test_multiclass |
+|---|---|---|
+| ARP Spoofing | 5000 | 1000 |
+| DDoS ICMP | 5000 | 1000 |
+| DDoS Publish Flood | 5000 | 1000 |
+| DDoS SYN | 5000 | 1000 |
+| DDoS TCP | 5000 | 1000 |
+| DDoS UDP | 5000 | 1000 |
+| DoS Connect Flood | 5000 | 1000 |
+| DoS ICMP | 5000 | 1000 |
+| DoS Publish Flood | 5000 | 1000 |
+| DoS SYN | 5000 | 1000 |
+| DoS TCP | 5000 | 1000 |
+| DoS UDP | 5000 | 1000 |
+| Malformed Data | 5000 | 1000 |
+| OS Scan | 5000 | 1000 |
+| Ping Sweep | 740 | 186 |
+| Port Scan | 5000 | 1000 |
+| Recon VulScan | 2173 | 1000 |
+| benign | 5000 | 1000 |
+| **total (18 classes)** | **82,913** | **17,186** |
+
+### Duplicates and overlap
+
+- Train↔test exact 45-feature overlap: **5 rows**. This confirms the handoff.
+- **New:** many exact duplicate rows *within* each file. Train: 18,026 / 82,913 (21.7%). Test: 4,951 / 17,186 (28.8%).
+  They are concentrated in DDoS ICMP (train 4,841 / test 964), DoS ICMP (4,599 / 866), DDoS TCP (2,920 / 990),
+  DoS TCP (2,196 / 638), DoS SYN (1,850 / 38), DDoS SYN (45 / 931), OS Scan (782 / 242). No feature vector carries two different labels.
+  Effective class sizes are therefore much smaller than 5,000/1,000 for several classes.
+
+### IAT sanity check (read-only)
+
+Overall (train, n=82,913): min 0, 25% 84,666,480, 50% 84,678,870, 75% 84,696,620, max 169,464,300, mean ≈ 84.70 M.
+Overall (test, n=17,186): min 0, 25% 84,666,980, 50% 84,679,180, 75% 84,696,910, max 169,470,400, mean ≈ 84.76 M.
+
+Per class (rounded; full table from the audit run):
+
+| label | train 25% | train 50% | train 75% | test 25% | test 50% | test 75% |
+|---|---|---|---|---|---|---|
+| ARP Spoofing | 0.006 | 169,402,130 | 169,402,620 | 0.005 | 169,402,750 | 169,402,750 |
+| DDoS ICMP | 84,697,080 | 84,697,096 | 84,697,100 | 84,700,984 | 84,700,984 | 84,700,984 |
+| DDoS Publish Flood | 84,666,960 | 84,666,970 | 84,666,980 | 84,666,980 | 84,666,984 | 84,666,984 |
+| DDoS SYN | 84,696,420 | 84,696,424 | 84,696,430 | 84,696,500 | 84,696,500 | 84,696,500 |
+| DDoS TCP | 84,696,024 | 84,696,040 | 84,696,056 | 84,696,150 | 84,696,150 | 84,696,150 |
+| DDoS UDP | 84,696,610 | 84,696,616 | 84,696,616 | 84,696,910 | 84,696,910 | 84,696,910 |
+| DoS Connect Flood | 84,662,360 | 84,662,370 | 84,662,376 | 84,667,050 | 84,667,050 | 84,667,050 |
+| DoS ICMP | 84,679,540 | 84,679,540 | 84,679,544 | 84,679,610 | 84,679,610 | 84,679,610 |
+| DoS Publish Flood | 84,666,480 | 84,666,490 | 84,666,490 | 84,666,504 | 84,666,504 | 84,666,510 |
+| DoS SYN | 84,674,640 | 84,674,650 | 84,674,660 | 84,674,744 | 84,674,744 | 84,674,744 |
+| DoS TCP | 84,670,904 | 84,670,910 | 84,670,910 | 84,670,990 | 84,670,990 | 84,670,990 |
+| DoS UDP | 84,678,860 | 84,678,870 | 84,678,870 | 84,679,176 | 84,679,176 | 84,679,176 |
+| Malformed Data | 0.0003 | 169,323,360 | 169,323,380 | 0.0004 | 169,323,400 | 169,323,410 |
+| OS Scan | 0.0004 | 169,410,370 | 169,410,400 | 0.0000 | 169,410,450 | 169,410,450 |
+| Ping Sweep | 0.006 | 84,705,265 | 169,410,540 | 0.0065 | 84,705,270 | 169,410,540 |
+| Port Scan | 0.0000 | 169,410,260 | 169,410,260 | 0.0000 | 169,410,260 | 169,410,260 |
+| Recon VulScan | 0.0018 | 169,453,250 | 169,453,280 | 0.0047 | 169,453,300 | 169,453,310 |
+| benign | 0.028 | 169,464,080 | 169,464,210 | 0.026 | 169,470,340 | 169,470,350 |
+
+Observations only (the investigation belongs to Stage D):
+- Same pattern as the CICIoT2023 note. Values cluster at ~84.66–84.70 M or ~169.3–169.5 M, and the interquartile range
+  is a few tens of units at most.
+- Each class sits at its **own near-constant value** (e.g. test DDoS SYN: 25/50/75% all 84,696,500). Test values are
+  slightly *higher* than train values for almost every class, which looks like a clock that moved on between captures.
+- Several classes (benign, ARP Spoofing, the recon classes, Malformed Data) are bimodal: either ≈0 or ≈169 M.
+- So IAT very likely tells the model *when/which capture* a row came from, not how the traffic behaves. That would
+  explain why it is the top RF feature (0.2168), and live detection would suffer badly from it.
+- The first-N-rows-in-file-order sampling (see `create_binary_sample.py`) probably makes this worse, because each
+  class sample comes from one contiguous stretch of a capture.
+
+### Handoff vs repo: mismatches
+
+1. `experiment_feature_selection.py` is **missing**, not just "run unconfirmed". No result file exists.
+2. Git: in sync with origin/main (0/0), not "ahead by 2".
+3. `train_binary.csv`/`test_binary.csv` are the 18-class capped samples. `*_multiclass.csv` contain the same rows reshuffled.
+4. Sampling took the first N rows per class in file order, not a random sample. The handoff says only "capped".
+5. Large within-file duplicate rate (21.7% train, 28.8% test). The handoff doesn't mention it.
+6. The handoff's class list is cut off. The real 18 labels are above. They include `DoS TCP`, `DoS UDP`,
+   `DoS Publish Flood` and `Ping Sweep`.
+7. `models/*.pkl` are tracked in git despite `*.pkl` in `.gitignore`. They belong to the earlier study.
+8. pytest is not installed in `ciciomt`.
+
+Matches: env name/Python 3.10, row counts 82,913 / 17,186, 10,000 / 2,000 balanced, 45 features + label (+ binary_label),
+no NaN/inf, 5-row overlap, the tuning numbers and the top-10 importances.
+
+### Commands run
+
+```
+git status; git log --oneline -10; git ls-files models results; git rev-list --left-right --count main...origin/main
+sha256sum data/processed/ciciomt2024/*.csv
+conda run -n ciciomt where python
+conda run -n ciciomt python -c "import sys, sklearn, pandas, numpy, joblib, xgboost, scipy; print(...)"
+conda run -n ciciomt python <scratch>/audit.py    # headers, labels, IAT stats (nrows=0 / usecols)
+conda run -n ciciomt python <scratch>/audit2.py   # binary vs multiclass row sets, NaN/inf, within-file dups
+conda run -n ciciomt python <scratch>/audit3.py   # dups per class, train/test overlap
+```
+(The audit scripts were throwaway and were not added to the repo. Only processed files were read. `data/raw/` was not opened.)
+
+### Open issues
+
+- IAT artifact (Stage D, but it affects how much the Stage A–C metrics mean).
+- Within-file duplicates inflate the scores and make a random validation split leak (the same vector lands in both halves).
+- pytest needs installing before Stage A tests.
+- What to do with the untracked `tune_random_forest_multiclass.py`, `analyze_feature_importance.py` and their result CSVs.
