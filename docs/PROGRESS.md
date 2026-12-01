@@ -442,6 +442,19 @@ Run `20261201T092340Z-7e9f`, `rf200_full`, all 17,186 rows of `test_multiclass.c
 - Throughput (dev PC): 17,186 records in 2.90 s wall clock including logging (5,932/s); 1.07 s inside
   `Detector.predict` (16,071/s, in line with Stage B's ~17k/s at batch 1024).
 
+### KEY FINDING: validation benign FPR was optimistic (recorded 2026-12-01 after user review)
+- Benign false-positive rate of `rf200_full`, default policy (predicted class ≠ benign):
+  - **4.33%** on grouped validation (44 / 1,015, `results/stageA_validation_summary.csv`, from `rf200_trainval`);
+  - **5.40%** on random validation (54 / 1,000);
+  - **21.50%** on the sampled 17,186-row test subset (215 / 1,000, `results/replay_20261201T092340Z-7e9f/metrics.json`).
+- Interpretation (user decision): in-train validation was optimistic because of **same-session leakage**. Validation
+  rows come from the same capture stretches as the training rows (first-N sampling, per-class IAT clock values), while
+  test rows come from other captures. Stage D0 tests this directly by re-sampling randomly and checking whether raw
+  train and raw test look like different sessions.
+- 163 of the 215 test false alerts are ARP Spoofing. A hypothesis for Stage D is in the roadmap (ARP spoofing captures
+  may be mostly normal-looking traffic; a rule-based ARP monitor is a candidate). **Not a decision.**
+- Rule: no model, threshold or feature change may be justified by these test numbers. Use validation / D0 data only.
+
 ### Interpretation / open issues
 - **Benign FPR on the test sample (21.5%) is about 4–5× the Stage B validation figure (4.3–5.4%).** In-train validation
   is optimistic (Stage A: same capture stretches), and the test benign rows come from different captures. On the test
@@ -450,7 +463,7 @@ Run `20261201T092340Z-7e9f`, `rf200_full`, all 17,186 rows of `test_multiclass.c
   (incident aggregation) must address it. **Do not** tune the threshold on these test numbers (rule 3).
 - The t = 0.70 threshold cuts false alerts by 27% (215 → 156), much the same relative cut as on validation, but the
   absolute FPR stays high.
-- Handoff said benign→ARP Spoofing = 162; this run gives 163 with identical accuracy and macro F1. The difference is
-  one record and is not explained yet (possibly a different fit of the same configuration). Noted, not chased.
+- ~~Handoff said benign→ARP Spoofing = 162; this run gives 163.~~ **Closed (user, 2026-12-01):** the handoff's 162 came
+  from the confusion analysis of the 100-tree baseline; this run uses RF200. Different models, so no discrepancy.
 - `DDoS Connect Flood` is not in the processed samples, so the MQTT demo uses the four MQTT classes that are.
 - Per-record `ts_utc` is the replay detection time, since the dataset rows have no capture timestamps.

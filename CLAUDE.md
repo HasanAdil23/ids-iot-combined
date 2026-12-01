@@ -111,7 +111,7 @@ scripts/
 tests/                    # pytest
 models/                   # gitignored binaries; metadata JSON may be committed
 docs/
-  IDS_ROADMAP.md  PROGRESS.md  FEATURES.md  DECISIONS.md  handoff/
+  IDS_ROADMAP.md  PROGRESS.md  FEATURES.md  DECISIONS.md  REPORT_NOTES.md  handoff/
 results/
 ```
 
@@ -121,7 +121,9 @@ results/
   and wait for my OK before writing code.
 - Each stage ends with: tests passing (`conda run -n ciciomt python -m pytest -q`), the stage's definition of done met,
   `docs/PROGRESS.md` updated (what was done, commands run, real output numbers, open issues), §8 of this file updated,
-  a commit (never pushed), and a `git ls-files` safety check reported to the user.
+  `docs/REPORT_NOTES.md` updated (new key findings, figures/tables, limitations, likely viva questions; every number
+  sourced from a file in `results/`, no invented numbers), a commit (never pushed), and a `git ls-files` safety check
+  reported to the user.
 - Report **real numbers from real runs**. If you didn't run it, say so. Never paste placeholder metrics.
 - Record design choices and their reasons in `docs/DECISIONS.md` (short ADR style: context → decision → consequences).
 - Prefer simple, readable code. I need to explain every part of it in my FYP viva.
@@ -137,8 +139,8 @@ results/
 | Stage A: model packaging (`ids/schema.py`, `ids/model_io.py`, `scripts/export_ids_model.py`) | Done. `rf200_full` = replay model (23.5 MB). Grouped-val macro F1 0.9723 (optimistic: same capture stretches); no-IAT 0.8785 |
 | Stage B: detection engine (`ids/detector.py`), threshold sweep, latency | Done. Replay uses default policy (pred ≠ benign); optional threshold t = 0.70 is PROVISIONAL (ADR-004); n_jobs = 1 (ADR-005); ~14 ms per single record, ~17k rec/s at batch 1024 on the dev PC; model RSS +236 MB |
 | Stage C: replay IDS + alert logging (`ids/alerts.py`, `ids/replay.py`, `scripts/run_replay.py`, `scripts/eval_replay.py`) | Done. Full test-sample REPLAY: 84.46% acc / 83.04% macro F1 (matches earlier). **Benign FPR 21.5% default, 15.6% at t = 0.70** (validation said 4–5%), mostly benign→ARP Spoofing. Demos: `scenarios/demo_burst.json`, `demo_mqtt.json` |
-| Stage D0 gate | Awaiting user review of the Stage C eval report (roadmap "stop and ask") |
-| Stage D0: random re-sample (`*_v2.csv`) | Planned; needs approval (touches raw data) |
+| Stage C review | Done (user, 2026-12-01). Key finding: validation FPR optimistic (same-session leakage). Old `*.pkl`/`*.keras` untracked. `docs/REPORT_NOTES.md` started |
+| Stage D0: random re-sample (`*_v2.csv`) | **Next.** Approved in principle; plan awaiting user OK |
 | Stage D–H: feature parity, live collection, live IDS, dashboard, IPS, evaluation | Not started |
 
 Updating this table is part of every stage's definition of done.

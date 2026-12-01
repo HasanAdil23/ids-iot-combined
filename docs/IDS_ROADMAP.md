@@ -162,6 +162,14 @@ as IAT.
    `DECISIONS.md`. If IAT is an artifact, the live model must be trained without it, even at a metric cost. Tell me.
 5. Check whether the CIC PCAPs are available for some classes. A parity test needs the **same traffic** through both the
    reference extractor and our extractor.
+6. **Hypothesis to investigate (added after Stage C, 2026-12-01; NOT a decision):** on the sampled test subset, 163 of
+   1,000 benign rows were predicted ARP Spoofing (21.5% benign FPR overall). ARP spoofing captures may contain mostly
+   normal-looking traffic (the victim's ordinary flows, re-routed through the attacker), so a per-record flow-feature
+   model would confuse them with benign. Check this from the dataset documentation, and on validation / D0 data (e.g.
+   how ARP Spoofing rows differ from benign on the `ARP` feature and the other features). A candidate design is
+   then a **rule-based ARP monitor** (alert on IP–MAC binding changes for known hosts) for ARP spoofing, with the ML
+   model kept for floods, DoS and recon. Any model change (dropping or merging the ARP Spoofing class, retraining)
+   must be justified on validation / D0 data, **never on the test numbers**. Record the outcome in `DECISIONS.md`.
 
 **DoD:** FEATURES.md is complete with no unsourced definitions, the IAT decision is recorded, and the live feature set is
 decided (45, or a documented reduced set plus a retrained model bundle).
