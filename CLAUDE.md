@@ -86,9 +86,10 @@ Wording rule for any report text: "84.46% accuracy on a sampled 17,186-row multi
 9. **Don't break the existing experiment scripts** in the repo root. New code goes in `ids/`, `scripts/` and `tests/`.
    Do not move or rename existing files without asking.
 10. **Don't touch `data/`** except to read it. Never commit data, models (`*.joblib`), or large result files.
-11. **Git:** run `git status` before changing anything. Small, focused commits with clear messages. Never push,
-    force-push or rewrite history unless I ask. Earlier state was "main ahead of origin/main by 2", with later scripts
-    possibly uncommitted.
+11. **Git:** run `git status` before changing anything. Small, focused commits with clear messages.
+    **Never run git push. The user pushes manually.** Never force-push or rewrite history. When a stage's commits are
+    ready, run `git ls-files` and report whether any data, `*.joblib` or large files are tracked, so the user can push
+    safely.
 12. **Ask before** installing new packages, starting long jobs (>10 min), touching raw data, or making any network or
     firewall change.
 
@@ -119,7 +120,8 @@ results/
 - One roadmap stage at a time. At the start of a stage, read its section in `docs/IDS_ROADMAP.md`, propose a short plan,
   and wait for my OK before writing code.
 - Each stage ends with: tests passing (`conda run -n ciciomt python -m pytest -q`), the stage's definition of done met,
-  `docs/PROGRESS.md` updated (what was done, commands run, real output numbers, open issues), and a commit.
+  `docs/PROGRESS.md` updated (what was done, commands run, real output numbers, open issues), §8 of this file updated,
+  a commit (never pushed), and a `git ls-files` safety check reported to the user.
 - Report **real numbers from real runs**. If you didn't run it, say so. Never paste placeholder metrics.
 - Record design choices and their reasons in `docs/DECISIONS.md` (short ADR style: context → decision → consequences).
 - Prefer simple, readable code. I need to explain every part of it in my FYP viva.
@@ -130,10 +132,15 @@ results/
 | Area | Status |
 |---|---|
 | Dataset, preprocessing, binary + multiclass baselines, RF tuning, feature importance | Done (offline) |
-| `experiment_feature_selection.py` | Written; run/result unconfirmed |
-| Model export / inference package | **Next: Stage A** |
-| Replay IDS + alert logging | Not started |
-| Feature-parity spec, live collection, live IDS, dashboard, IPS | Not started |
+| Stage 0 repo audit | Done (`docs/PROGRESS.md`). IAT looks like a capture-clock artifact; samples are first-N-per-class in file order |
+| `experiment_feature_selection.py` | Not present in repo |
+| Stage A: model packaging (`ids/schema.py`, `ids/model_io.py`, `scripts/export_ids_model.py`) | Done. `rf200_full` = replay model (23.5 MB). Grouped-val macro F1 0.9723 (optimistic: same capture stretches); no-IAT 0.8785 |
+| Stage B: detection engine, threshold sweep, latency | **Next** |
+| Stage C: replay IDS + alert logging | Not started |
+| Stage D0: random re-sample (`*_v2.csv`) | Planned; needs approval (touches raw data) |
+| Stage D–H: feature parity, live collection, live IDS, dashboard, IPS, evaluation | Not started |
+
+Updating this table is part of every stage's definition of done.
 
 ## 9. Commands (fill in during Stage 0)
 
