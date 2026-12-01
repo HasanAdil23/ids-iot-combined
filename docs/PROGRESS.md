@@ -389,3 +389,68 @@ Note: the CSV's `cpu` column holds Python's generic string ("Intel64 Family 6 Mo
 - The threshold and every Stage B rate come from optimistic in-train validation. Revisit after Stage D0 (ADR-004).
 - The 236 MB in-process model RAM must be measured on the Pi (roadmap Stage E).
 - Per-record alerts will be noisy on live traffic. Incident aggregation is planned for Stage E.
+
+## Stage C: replay demonstration (2026-12-01)
+
+### Done
+- `ids/alerts.py`: `AlertSink` interface, `CsvSink` (alerts only, `results/ids_alerts_<run_id>.csv`), `SqliteSink`
+  (`results/ids_alerts.sqlite`: `runs`, `alerts`, `replay_predictions`; the last is REPLAY-only, ADR-006). Both flush
+  after every batch. Alert logs are gitignored.
+- `ids/replay.py`: file order / seeded shuffle / class filter / limit, or a scenario file; `--rate` records/s
+  (0 = max) and `--batch`; Ctrl+C marks the run `interrupted` and still closes the sinks. Refuses non-REPLAY mode.
+- `ids/evaluation.py`: 18-class metrics and the binary alert view (benign FPR, detection, missed, alert volume).
+- `scenarios/demo_burst.json`, `scenarios/demo_mqtt.json` (ADR-007).
+- `scripts/run_replay.py` (console `[REPLAY]` lines per batch and per phase) and `scripts/eval_replay.py` (reports
+  **both** alert policies from the same run: default and the PROVISIONAL t = 0.70).
+- 15 new tests (sinks round trip, LIVE mode guards, limit, rate, scenarios, interrupt flush, metrics vs sklearn).
+
+### Commands run
+```
+conda run -n ciciomt python -m pytest -q                                              # 43 passed in 7.02s
+conda run -n ciciomt python scripts/run_replay.py --scenario demo_burst --rate 200 --batch 64   # run 20261201T092308Z-90df
+conda run -n ciciomt python scripts/run_replay.py --scenario demo_mqtt  --rate 200 --batch 64   # run 20261201T092327Z-9cc6
+conda run -n ciciomt python scripts/run_replay.py --rate 0 --batch 1024 --notes "full test sample, reference eval"  # run 20261201T092340Z-7e9f
+conda run -n ciciomt python scripts/eval_replay.py --run-id 20261201T092340Z-7e9f    # -> results/replay_20261201T092340Z-7e9f/
+```
+Presentation speed (not run here): `conda run -n ciciomt python scripts/run_replay.py --scenario demo_mqtt --rate 20 --batch 10`
+(1,000 records, about 50 s).
+
+### Demo runs (REPLAY, 1,000 test rows each, 200 records/s, default policy, 5.0 s wall clock)
+
+| scenario | benign_before (300) | attack burst (400) | benign_after (300) |
+|---|---|---|---|
+| demo_burst | 63 alerts | 400 alerts | 68 alerts |
+| demo_mqtt | 63 alerts | 400 alerts | 68 alerts |
+
+The benign phases are the same rows in both scenarios (ADR-007). Almost all benign alerts are predicted `ARP Spoofing`.
+
+### Full test-sample REPLAY evaluation (test set: reporting only)
+Run `20261201T092340Z-7e9f`, `rf200_full`, all 17,186 rows of `test_multiclass.csv`. Report:
+`results/replay_20261201T092340Z-7e9f/report.md`.
+
+- 18-class: **84.46% accuracy, macro F1 83.04%** on the sampled 17,186-row multiclass test subset. This exactly matches
+  the earlier RF200 numbers (same training file, same `random_state=42`).
+- Alerting:
+
+| policy | benign FPR | false alerts | detection rate | missed attacks | alerts |
+|---|---|---|---|---|---|
+| default (pred ≠ benign) | **21.50%** | 215 / 1,000 | 99.61% | 63 / 16,186 | 16,338 |
+| t = 0.70 (PROVISIONAL) | **15.60%** | 156 / 1,000 | 99.52% | 78 / 16,186 | 16,264 |
+
+- Benign row of the confusion matrix: 785 benign, **163 ARP Spoofing**, 33 OS Scan, 13 Malformed Data, 6 Ping Sweep.
+  Missed attacks (predicted benign): 57 Recon VulScan, 3 ARP Spoofing, 2 Ping Sweep, 1 OS Scan.
+- Throughput (dev PC): 17,186 records in 2.90 s wall clock including logging (5,932/s); 1.07 s inside
+  `Detector.predict` (16,071/s, in line with Stage B's ~17k/s at batch 1024).
+
+### Interpretation / open issues
+- **Benign FPR on the test sample (21.5%) is about 4–5× the Stage B validation figure (4.3–5.4%).** In-train validation
+  is optimistic (Stage A: same capture stretches), and the test benign rows come from different captures. On the test
+  sample, 1 in 5 benign records raises an alert, mostly as ARP Spoofing. This is the most important finding for the
+  FYP: a per-record alert stream would be very noisy on benign traffic. Stage D0 (random re-sample) and Stage E
+  (incident aggregation) must address it. **Do not** tune the threshold on these test numbers (rule 3).
+- The t = 0.70 threshold cuts false alerts by 27% (215 → 156), much the same relative cut as on validation, but the
+  absolute FPR stays high.
+- Handoff said benign→ARP Spoofing = 162; this run gives 163 with identical accuracy and macro F1. The difference is
+  one record and is not explained yet (possibly a different fit of the same configuration). Noted, not chased.
+- `DDoS Connect Flood` is not in the processed samples, so the MQTT demo uses the four MQTT classes that are.
+- Per-record `ts_utc` is the replay detection time, since the dataset rows have no capture timestamps.

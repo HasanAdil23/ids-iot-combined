@@ -136,7 +136,8 @@ results/
 | `experiment_feature_selection.py` | Not present in repo |
 | Stage A: model packaging (`ids/schema.py`, `ids/model_io.py`, `scripts/export_ids_model.py`) | Done. `rf200_full` = replay model (23.5 MB). Grouped-val macro F1 0.9723 (optimistic: same capture stretches); no-IAT 0.8785 |
 | Stage B: detection engine (`ids/detector.py`), threshold sweep, latency | Done. Replay uses default policy (pred ≠ benign); optional threshold t = 0.70 is PROVISIONAL (ADR-004); n_jobs = 1 (ADR-005); ~14 ms per single record, ~17k rec/s at batch 1024 on the dev PC; model RSS +236 MB |
-| Stage C: replay IDS + alert logging | **Next** |
+| Stage C: replay IDS + alert logging (`ids/alerts.py`, `ids/replay.py`, `scripts/run_replay.py`, `scripts/eval_replay.py`) | Done. Full test-sample REPLAY: 84.46% acc / 83.04% macro F1 (matches earlier). **Benign FPR 21.5% default, 15.6% at t = 0.70** (validation said 4–5%), mostly benign→ARP Spoofing. Demos: `scenarios/demo_burst.json`, `demo_mqtt.json` |
+| Stage D0 gate | Awaiting user review of the Stage C eval report (roadmap "stop and ask") |
 | Stage D0: random re-sample (`*_v2.csv`) | Planned; needs approval (touches raw data) |
 | Stage D–H: feature parity, live collection, live IDS, dashboard, IPS, evaluation | Not started |
 
@@ -148,6 +149,8 @@ Updating this table is part of every stage's definition of done.
 # run python:   conda run -n ciciomt python ...      (verified Stage 0; env python = C:\Users\E16\miniconda3\envs\ciciomt\python.exe)
 #               never bare `python`: PATH also has an Espressif python and the WindowsApps stub
 # run tests:    conda run -n ciciomt python -m pytest -q   (pytest 9.1.1)
+# replay demo:  conda run -n ciciomt python scripts/run_replay.py --scenario demo_mqtt --rate 20 --batch 10
+# eval a run:   conda run -n ciciomt python scripts/eval_replay.py --run-id <run_id>   (or --latest)
 # shell in use: Git Bash (PowerShell also available)
 # versions:     Python 3.10.21, scikit-learn 1.7.2, pandas 2.3.3, numpy 2.2.6, joblib 1.6.0, xgboost 3.2.0, scipy 1.15.3
 ```

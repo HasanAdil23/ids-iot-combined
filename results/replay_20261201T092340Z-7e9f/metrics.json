@@ -1,0 +1,72 @@
+{
+  "mode": "REPLAY",
+  "run": {
+    "run_id": "20261201T092340Z-7e9f",
+    "started_utc": "2026-12-01T09:23:40.871+00:00",
+    "ended_utc": "2026-12-01T09:23:43.780+00:00",
+    "status": "completed",
+    "model_hash": "cd87f2458b8b8df680958acb4dd482673631f71210c04a179d8e307d5546f7bc",
+    "data_file": "test_multiclass.csv",
+    "rate": 0.0,
+    "notes": "full test sample, reference eval",
+    "alert_policy": "predicted_attack",
+    "min_attack_proba": 0.7
+  },
+  "test_set_evaluation_for_reporting_only": true,
+  "multiclass": {
+    "n": 17186,
+    "accuracy": 0.8445827999534505,
+    "macro_precision": 0.8714847573191292,
+    "macro_recall": 0.8423721624850657,
+    "macro_f1": 0.8303617975635355
+  },
+  "alerting": {
+    "predicted_attack": {
+      "n_benign": 1000,
+      "n_attack": 16186,
+      "alerts": 16338,
+      "false_alerts": 215,
+      "detected_attacks": 16123,
+      "missed_attacks": 63,
+      "benign_fpr": 0.215,
+      "attack_detection_rate": 0.9961077474360559,
+      "missed_attack_rate": 0.0038922525639441493,
+      "alert_precision": 0.9868404945525768,
+      "policy": "predicted_attack",
+      "min_attack_proba": null,
+      "title": "default (predicted class != benign)"
+    },
+    "attack_proba_threshold": {
+      "n_benign": 1000,
+      "n_attack": 16186,
+      "alerts": 16264,
+      "false_alerts": 156,
+      "detected_attacks": 16108,
+      "missed_attacks": 78,
+      "benign_fpr": 0.156,
+      "attack_detection_rate": 0.9951810206351168,
+      "missed_attack_rate": 0.004818979364883232,
+      "alert_precision": 0.9904082636497786,
+      "policy": "attack_proba_threshold",
+      "min_attack_proba": 0.7,
+      "title": "threshold attack_proba >= 0.70 (PROVISIONAL, ADR-004)"
+    }
+  },
+  "phases": [
+    {
+      "phase": "all",
+      "records": 17186,
+      "true_attacks": 16186,
+      "alerts_predicted_attack": 16338,
+      "alerts_attack_proba_threshold": 16264
+    }
+  ],
+  "throughput": {
+    "records": 17186,
+    "elapsed_s": 2.897233399999095,
+    "processing_s": 1.0693533000303432,
+    "wall_clock_records_per_s": 5931.86589661895,
+    "detector_records_per_s": 16071.39567392025,
+    "requested_rate": 0.0
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "demo_burst",
+  "description": "REPLAY demo: benign traffic, then a mixed flood burst, then benign again. Rows are sampled from test_multiclass.csv with a fixed seed; no row is used twice.",
+  "seed": 42,
+  "phases": [
+    {"name": "benign_before", "classes": ["benign"], "n": 300},
+    {"name": "attack_burst", "classes": ["DDoS UDP", "DDoS SYN", "DoS Publish Flood"], "n": 400},
+    {"name": "benign_after", "classes": ["benign"], "n": 300}
+  ]
+}

@@ -34,3 +34,12 @@ MIN_ATTACK_PROBA = 0.70
 
 # Inference threads (ADR-005): single-threaded is faster for every batch size we measured and is closer to the Pi.
 INFERENCE_N_JOBS = 1
+
+# Run modes (CLAUDE.md rule 4). Every alert, log line and report carries one of these.
+MODE_REPLAY = "REPLAY"
+MODE_LIVE = "LIVE"  # not implemented yet (Stage E)
+
+# Stage C replay outputs. Alert logs are gitignored; only small eval reports are committed.
+ALERTS_DB = RESULTS_DIR / "ids_alerts.sqlite"
+ALERTS_CSV_DIR = RESULTS_DIR
+SCENARIO_DIR = REPO_ROOT / "scenarios"

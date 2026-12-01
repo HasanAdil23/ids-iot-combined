@@ -1,0 +1,10 @@
+{
+  "name": "demo_mqtt",
+  "description": "REPLAY demo for MedMusketeer (MQTT telemetry): benign traffic, then a burst of only the MQTT attack classes present in the processed sample, then benign again. DDoS Connect Flood does not appear in the processed samples, so it is not included. Seeded; no row is used twice.",
+  "seed": 42,
+  "phases": [
+    {"name": "benign_before", "classes": ["benign"], "n": 300},
+    {"name": "mqtt_attack_burst", "classes": ["DDoS Publish Flood", "DoS Publish Flood", "DoS Connect Flood", "Malformed Data"], "n": 400},
+    {"name": "benign_after", "classes": ["benign"], "n": 300}
+  ]
+}

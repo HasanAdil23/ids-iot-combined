@@ -112,3 +112,38 @@ Short ADR-style records. Newest at the bottom. Each entry: **Context → Decisio
     PC and must be re-measured on the Pi (Stage E).
   - Loading the model adds about 236 MB to the process (RSS 125 → 360 MB) for a 23.5 MB file. This is on the Stage E
     list.
+
+---
+
+## ADR-006: Replay stores every prediction (`replay_predictions`), not only alerts
+
+- **Date / stage:** 2026-12-01, Stage C
+- **Context:** the roadmap's SQLite schema has `runs` and `alerts`. The `alerts` table holds only records that raised
+  an alert, so records predicted benign never reach it. Without them, the benign false-positive rate, the missed
+  attacks and the 18-class metrics cannot be computed from a run. Evaluating a second alert policy (t = 0.70) from the
+  same run also needs the score of every record.
+- **Decision:** add a third table, `replay_predictions(run_id, ts_utc, source_record, phase, ground_truth,
+  predicted_class, max_proba, attack_proba, alert)`, with `attack_proba = 1 − P(benign)`. `SqliteSink` writes it **only
+  in REPLAY mode** and refuses otherwise. `alerts` stays as the operator-facing table (ground truth is NULL unless the
+  mode is REPLAY). `runs` gains `alert_policy, min_attack_proba, status, n_records, n_alerts, elapsed_s, processing_s`.
+  `eval_replay.py` checks that the stored `alert` flags equal the run's policy re-applied to the stored scores, and that
+  the `alerts` row count equals the number of flagged predictions.
+- **Alternatives considered:** recompute predictions from the CSV at evaluation time (rejected: then the evaluation
+  would not be of what the run actually logged); one table with an `alert` flag (rejected: blurs the operator view and
+  the ground-truth evaluation data).
+- **Consequences:** the SQLite file grows by one row per replayed record (about 17k rows for a full test run), so it is
+  gitignored. In LIVE mode (Stage E) there is no ground truth, and this table stays empty.
+
+## ADR-007: Demo scenarios are seeded, per-class samples of the test file with no row reused
+
+- **Date / stage:** 2026-12-01, Stage C
+- **Context:** `test_multiclass.csv` is already shuffled (16,197 label runs in 17,186 rows), so a "benign → attack burst
+  → benign" demo cannot come from file order.
+- **Decision:** scenario JSON files in `scenarios/` list named phases (`classes`, `n`). Phase `i` samples `n` rows from
+  the not-yet-used rows of those classes, with `random_state = seed + i`. Label strings are checked against the data
+  and an unknown label fails loudly. Two scenarios: `demo_burst` (DDoS UDP, DDoS SYN, DoS Publish Flood) and
+  `demo_mqtt` (the four MQTT classes in the sample: DDoS Publish Flood, DoS Publish Flood, DoS Connect Flood,
+  Malformed Data; `DDoS Connect Flood` is not in the processed samples). Each is 300 benign / 400 attack / 300 benign.
+- **Consequences:** demos are reproducible, row for row. Both scenarios use seed 42 in the same phase positions, so
+  their benign phases contain the same rows. These are test rows, so the demos are for showing the system only; no
+  choice may be tuned on them.
