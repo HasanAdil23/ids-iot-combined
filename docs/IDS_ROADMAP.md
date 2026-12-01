@@ -183,6 +183,14 @@ decided (45, or a documented reduced set plus a retrained model bundle).
 - MQTT runs over mTLS, so payloads are encrypted. Only header/timing/size features are usable, which fits CICIoMT
   features, but don't plan on payload inspection.
 - Capture is passive (sniff/mirror). It must never sit inline in the telemetry path during this stage.
+- **Alert aggregation into incidents (added after Stage B).** Group alerts per source (IP/MAC) into incidents:
+  N alerts from the same source within T seconds make one incident. Even a ~3% benign FPR (the Stage B validation
+  figure at t = 0.70, which is likely optimistic) means frequent false alerts on live traffic, so per-record alerts
+  must not be the unit an operator sees. Choose N and T on recorded benign MedMusketeer traffic. Record them in
+  `DECISIONS.md`, and report both alert counts and incident counts.
+- **Model RAM on the Pi (added after Stage B).** Loading `rf200_full` adds about 236 MB to the process on the dev PC,
+  although the file is 23.5 MB. Measure the RSS on the gateway Pi. If it is too high, reduce it (for example fewer or
+  shallower trees, or a smaller model retrained in Stage D) and record the metric cost on validation.
 
 **Build:** `ids/features/extractor.py` (packets → windows/flows → 45-feature frame), `ids/capture.py`
 (interface or pcap file input), `scripts/run_live.py --iface/--pcap`. Alerts go to the same sinks with `mode='LIVE'`.

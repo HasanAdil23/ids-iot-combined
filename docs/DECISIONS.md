@@ -63,3 +63,52 @@ Short ADR-style records. Newest at the bottom. Each entry: **Context → Decisio
   link to the model file and can drift silently.
 - **Consequences:** a re-export changes the hashes, so the meta JSON must be committed together with any intentional
   re-export. Joblib/pickle files run code when loaded, so only load bundles we built ourselves.
+
+## ADR-004: Alert policy, and a PROVISIONAL alert threshold t = 0.70
+
+- **Date / stage:** 2026-12-01, Stage B. **Status: PROVISIONAL, to revisit after Stage D0.**
+- **Context:**
+  - The Detector needs a rule that turns predictions into alerts. `scripts/choose_threshold.py` swept
+    `attack_proba = 1 − P(benign) ≥ t` on validation data only, using two views: the grouped split (1,015 benign /
+    15,445 attack) and the random split (1,000 / 15,583).
+  - Default rule (predicted class ≠ benign): grouped FPR 4.33% / recall 99.62% (44 false alerts / 59 missed);
+    random FPR 5.40% / recall 99.69% (54 / 48).
+  - t = 0.70: grouped FPR 3.15% / recall 99.46% (32 / 83); random FPR 3.80% / recall 99.54% (38 / 72).
+  - "Recall" here is binary: an attack counts as caught if it raised any alert, whatever class was predicted.
+  - The calibration check showed the scores are not calibrated in the middle range: the 0.4–0.5 bin had a mean score
+    of 0.45 but only 28% were attacks.
+- **Decision:**
+  1. The **replay demo uses the default rule** (`ALERT_POLICY = "predicted_attack"`).
+  2. The optional threshold rule uses **t = 0.70** (`MIN_ATTACK_PROBA = 0.70`), chosen by the user. Compared with the
+     default, it cuts false alerts by about 27–30% on both splits, for about 24 more missed attacks out of more than
+     15k. Both splits rank the thresholds the same way.
+  3. **The alert threshold and the IPS block threshold are separate decisions.** Stage G will use its own, stricter
+     blocking rule (for example `attack_proba ≥ 0.95` **plus** N alerts from the same source within T seconds),
+     decided and recorded in its own ADR. A false block can delay cardiac telemetry, while a false alert only costs
+     attention.
+- **Alternatives considered:** t = 0.80 (FPR 1.9–2.6%, recall about 99.0%) and t = 0.50 (FPR 6.6–7.9%).
+- **Consequences:**
+  - The value comes from in-train validation, which Stage A showed is optimistic, because it shares capture stretches
+    with the training data. Expect a higher benign FPR on new captures.
+  - Re-run `scripts/choose_threshold.py` after Stage D0 and update this ADR.
+  - The scores are uncalibrated, so they are never shown as "confidence".
+
+## ADR-005: Single-threaded inference (n_jobs = 1) at run time
+
+- **Date / stage:** 2026-12-01, Stage B
+- **Context:** `scripts/bench_latency.py` measured `rf200_full` on the dev PC (Intel Core Ultra 7 155H, 16 cores /
+  22 threads, 16.6 GB RAM, Windows 11). It timed end to end (`Detector.predict`, including validation) and model only
+  (`predict_proba`), using the median of 20–200 repeats after 3 warm-ups. End-to-end median per batch:
+  - batch 1: 49.6 ms with n_jobs = −1 (as saved), 14.1 ms with n_jobs = 1;
+  - batch 32: 63.1 vs 17.2 ms;
+  - batch 256: 67.3 vs 32.0 ms;
+  - batch 1024: 79.0 vs 58.9 ms.
+
+  Starting threads costs more than it saves at every batch size we tested.
+- **Decision:** `Detector` sets `model.n_jobs = config.INFERENCE_N_JOBS = 1` when it is constructed. This is a
+  run-time setting only; the saved bundle (and its hash) is unchanged. Training still uses n_jobs = −1.
+- **Consequences:**
+  - Lower latency on the dev PC, and the behaviour is closer to the Raspberry Pi. The numbers were measured on the dev
+    PC and must be re-measured on the Pi (Stage E).
+  - Loading the model adds about 236 MB to the process (RSS 125 → 360 MB) for a 23.5 MB file. This is on the Stage E
+    list.

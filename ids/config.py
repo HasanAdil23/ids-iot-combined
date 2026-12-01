@@ -18,3 +18,19 @@ RANDOM_STATE = 42
 LABEL_COLUMNS = ("label", "binary_label")
 
 BENIGN_LABEL = "benign"
+
+# Model bundle used by the replay IDS (see docs/DECISIONS.md ADR-002).
+DEFAULT_BUNDLE = "rf200_full"
+
+# Alert policy (docs/DECISIONS.md ADR-004).
+#   "predicted_attack"        -> alert when the predicted class is not benign (default, used for the replay demo)
+#   "attack_proba_threshold"  -> alert when 1 - P(benign) >= MIN_ATTACK_PROBA
+# Probabilities are uncalibrated model scores, not trustworthy confidences.
+ALERT_POLICIES = ("predicted_attack", "attack_proba_threshold")
+ALERT_POLICY = "predicted_attack"
+# PROVISIONAL (ADR-004): chosen on validation only; revisit after Stage D0. Used only by "attack_proba_threshold".
+# This is the ALERT threshold. IPS blocking (Stage G) will use its own, stricter rule.
+MIN_ATTACK_PROBA = 0.70
+
+# Inference threads (ADR-005): single-threaded is faster for every batch size we measured and is closer to the Pi.
+INFERENCE_N_JOBS = 1

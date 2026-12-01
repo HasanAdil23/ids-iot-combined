@@ -307,3 +307,85 @@ loaded has not been measured (Stage B/E).
   ARP Spoofing 27, OS Scan 9, Malformed Data 5, Ping Sweep 2 and Recon VulScan 1, from `rf200_trainval` on the grouped
   validation rows (a one-off scratch check). This is the same pattern as the handoff (benign → ARP Spoofing).
 - `rf200_full` is the replay model for Stages B/C, as instructed. It still uses IAT.
+
+---
+
+## Stage B: detection engine (2026-12-01)
+
+### Done
+- **`ids/detector.py`:**
+  - `Detector.from_bundle()` and `predict(df)` return `predicted_class`, `is_attack`, `max_proba`, `benign_proba`,
+    `attack_proba` and `alert`, with the index aligned to the input.
+  - It runs `validate_features` first and makes one `predict_proba` call per batch.
+  - `apply_alert_policy()` supports `predicted_attack` (the default) and `attack_proba_threshold`.
+  - Inference uses n_jobs = 1.
+- **`ids/config.py`:** `DEFAULT_BUNDLE`, `ALERT_POLICY`, `MIN_ATTACK_PROBA = 0.70` (PROVISIONAL), `INFERENCE_N_JOBS = 1`.
+- **`scripts/choose_threshold.py`:** validation-only sweep on the grouped and random splits, plus a calibration table.
+- **`scripts/bench_latency.py`:** latency and throughput for batch sizes 1/32/256/1024, with n_jobs −1 and 1.
+- **`tests/test_detector.py`:** 13 tests, 28 in total.
+- **ADR-004** (alert policy, PROVISIONAL t = 0.70, alert threshold separate from the IPS block rule) and
+  **ADR-005** (n_jobs = 1).
+- **Roadmap Stage E:** added alert aggregation into incidents (N alerts within T seconds, per source) and model RAM
+  on the Pi.
+
+### Commands run
+```
+conda run -n ciciomt python scripts/choose_threshold.py   # -> results/stageB_threshold_sweep.csv, stageB_calibration_bins.csv
+conda run -n ciciomt python scripts/bench_latency.py      # -> results/latency_stageB.csv
+conda run -n ciciomt python -m pytest -q                  # 28 passed in 5.40s
+```
+
+### Threshold sweep (validation only; rule: attack_proba ≥ t; recall is binary attack-vs-benign)
+
+Grouped split: 1,015 benign / 15,445 attack. Random split: 1,000 / 15,583.
+
+| rule | grouped FPR | grouped recall | grouped false alerts / missed | random FPR | random recall | random false alerts / missed |
+|---|---|---|---|---|---|---|
+| default (pred ≠ benign) | 4.33% | 99.62% | 44 / 59 | 5.40% | 99.69% | 54 / 48 |
+| t = 0.50 | 6.60% | 99.86% | 67 / 21 | 7.90% | 99.83% | 79 / 27 |
+| t = 0.60 | 5.12% | 99.66% | 52 / 53 | 5.90% | 99.74% | 59 / 41 |
+| t = 0.65 | 3.84% | 99.59% | 39 / 64 | 4.90% | 99.63% | 49 / 57 |
+| **t = 0.70 (chosen, PROVISIONAL)** | **3.15%** | **99.46%** | **32 / 83** | **3.80%** | **99.54%** | **38 / 72** |
+| t = 0.75 | 2.66% | 99.24% | 27 / 117 | 3.20% | 99.33% | 32 / 104 |
+| t = 0.80 | 1.87% | 98.98% | 19 / 157 | 2.60% | 99.08% | 26 / 144 |
+| t = 0.85 | 1.08% | 98.66% | 11 / 207 | 1.60% | 98.74% | 16 / 197 |
+| t = 0.90 | 0.69% | 98.12% | 7 / 291 | 0.90% | 98.17% | 9 / 285 |
+| t = 0.95 | 0.10% | 96.95% | 1 / 471 | 0.20% | 96.87% | 2 / 488 |
+
+Calibration of `attack_proba` on the grouped split (`results/stageB_calibration_bins.csv`):
+
+| bin | n | mean score | observed attack share |
+|---|---|---|---|
+| [0.0, 0.1) | 802 | 0.014 | 0.001 |
+| [0.1, 0.2) | 66 | 0.142 | 0.030 |
+| [0.2, 0.3) | 31 | 0.243 | 0.129 |
+| [0.3, 0.4) | 34 | 0.347 | 0.118 |
+| [0.4, 0.5) | 36 | 0.450 | 0.278 |
+| [0.5, 0.6) | 47 | 0.555 | 0.681 |
+| [0.6, 0.7) | 50 | 0.647 | 0.600 |
+| [0.7, 0.8) | 87 | 0.750 | 0.851 |
+| [0.8, 0.9) | 146 | 0.856 | 0.918 |
+| [0.9, 1.0] | 15161 | 0.998 | 0.9995 |
+
+The middle bins are small and poorly calibrated. Do not show these scores as confidence.
+
+### Latency (dev PC: Intel Core Ultra 7 155H, 16C/22T, 16.6 GB RAM, Windows 11 build 26300; not the Pi)
+
+End to end = `Detector.predict` including validation. Median per batch, with throughput in brackets:
+
+| batch | n_jobs = −1 (saved) | n_jobs = 1 (used, ADR-005) | n_jobs = 1 per record |
+|---|---|---|---|
+| 1 | 49.6 ms (20/s) | 14.1 ms (71/s) | 14.1 ms |
+| 32 | 63.1 ms (507/s) | 17.2 ms (1,860/s) | 0.54 ms |
+| 256 | 67.3 ms (3,804/s) | 32.0 ms (7,998/s) | 0.125 ms |
+| 1024 | 79.0 ms (12,958/s) | 58.9 ms (17,374/s) | 0.058 ms |
+
+Model-only times and p95 values are in `results/latency_stageB.csv`. Loading the model raises the process RSS from
+125 to 360 MB (+236 MB).
+Note: the CSV's `cpu` column holds Python's generic string ("Intel64 Family 6 Model 170"), and its `os` column says
+"Windows 10" because that is what Python reports on Windows 11. The real CPU name came from `Get-CimInstance Win32_Processor`.
+
+### Open issues
+- The threshold and every Stage B rate come from optimistic in-train validation. Revisit after Stage D0 (ADR-004).
+- The 236 MB in-process model RAM must be measured on the Pi (roadmap Stage E).
+- Per-record alerts will be noisy on live traffic. Incident aggregation is planned for Stage E.

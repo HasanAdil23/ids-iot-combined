@@ -1,0 +1,17 @@
+bundle,n_jobs,mode,batch_size,repeats,batch_median_ms,batch_p95_ms,per_record_median_us,records_per_s,model_load_rss_mb,cpu,physical_cores,logical_cores,ram_gb,os,python,sklearn
+rf200_full,-1,end_to_end,1,200,49.595,66.817,49594.9,20.2,235.8,"Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",16,22,16.6,Windows 10 (10.0.26300),3.10.21,1.7.2
+rf200_full,-1,model_only,1,200,47.987,63.308,47987.0,20.8,235.8,"Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",16,22,16.6,Windows 10 (10.0.26300),3.10.21,1.7.2
+rf200_full,-1,end_to_end,32,100,63.078,87.031,1971.2,507.3,235.8,"Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",16,22,16.6,Windows 10 (10.0.26300),3.10.21,1.7.2
+rf200_full,-1,model_only,32,100,59.86,74.54,1870.6,534.6,235.8,"Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",16,22,16.6,Windows 10 (10.0.26300),3.10.21,1.7.2
+rf200_full,-1,end_to_end,256,50,67.304,82.837,262.9,3803.6,235.8,"Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",16,22,16.6,Windows 10 (10.0.26300),3.10.21,1.7.2
+rf200_full,-1,model_only,256,50,65.727,78.574,256.7,3894.9,235.8,"Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",16,22,16.6,Windows 10 (10.0.26300),3.10.21,1.7.2
+rf200_full,-1,end_to_end,1024,20,79.022,89.377,77.2,12958.4,235.8,"Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",16,22,16.6,Windows 10 (10.0.26300),3.10.21,1.7.2
+rf200_full,-1,model_only,1024,20,67.371,85.943,65.8,15199.5,235.8,"Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",16,22,16.6,Windows 10 (10.0.26300),3.10.21,1.7.2
+rf200_full,1,end_to_end,1,200,14.077,19.392,14076.8,71.0,235.8,"Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",16,22,16.6,Windows 10 (10.0.26300),3.10.21,1.7.2
+rf200_full,1,model_only,1,200,10.828,15.973,10828.3,92.4,235.8,"Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",16,22,16.6,Windows 10 (10.0.26300),3.10.21,1.7.2
+rf200_full,1,end_to_end,32,100,17.209,22.203,537.8,1859.5,235.8,"Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",16,22,16.6,Windows 10 (10.0.26300),3.10.21,1.7.2
+rf200_full,1,model_only,32,100,13.343,19.046,417.0,2398.2,235.8,"Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",16,22,16.6,Windows 10 (10.0.26300),3.10.21,1.7.2
+rf200_full,1,end_to_end,256,50,32.009,46.785,125.0,7997.9,235.8,"Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",16,22,16.6,Windows 10 (10.0.26300),3.10.21,1.7.2
+rf200_full,1,model_only,256,50,24.757,32.465,96.7,10340.5,235.8,"Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",16,22,16.6,Windows 10 (10.0.26300),3.10.21,1.7.2
+rf200_full,1,end_to_end,1024,20,58.937,66.243,57.6,17374.4,235.8,"Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",16,22,16.6,Windows 10 (10.0.26300),3.10.21,1.7.2
+rf200_full,1,model_only,1024,20,54.582,59.419,53.3,18760.8,235.8,"Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",16,22,16.6,Windows 10 (10.0.26300),3.10.21,1.7.2

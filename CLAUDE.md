@@ -135,8 +135,8 @@ results/
 | Stage 0 repo audit | Done (`docs/PROGRESS.md`). IAT looks like a capture-clock artifact; samples are first-N-per-class in file order |
 | `experiment_feature_selection.py` | Not present in repo |
 | Stage A: model packaging (`ids/schema.py`, `ids/model_io.py`, `scripts/export_ids_model.py`) | Done. `rf200_full` = replay model (23.5 MB). Grouped-val macro F1 0.9723 (optimistic: same capture stretches); no-IAT 0.8785 |
-| Stage B: detection engine, threshold sweep, latency | **Next** |
-| Stage C: replay IDS + alert logging | Not started |
+| Stage B: detection engine (`ids/detector.py`), threshold sweep, latency | Done. Replay uses default policy (pred ≠ benign); optional threshold t = 0.70 is PROVISIONAL (ADR-004); n_jobs = 1 (ADR-005); ~14 ms per single record, ~17k rec/s at batch 1024 on the dev PC; model RSS +236 MB |
+| Stage C: replay IDS + alert logging | **Next** |
 | Stage D0: random re-sample (`*_v2.csv`) | Planned; needs approval (touches raw data) |
 | Stage D–H: feature parity, live collection, live IDS, dashboard, IPS, evaluation | Not started |
 
