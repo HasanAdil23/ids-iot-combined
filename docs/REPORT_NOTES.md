@@ -4,7 +4,7 @@ Report-ready material, updated at the end of every stage. Every number here was 
 a file in `results/`. Wording rules (CLAUDE.md): say "on a sampled 17,186-row multiclass test subset", never "on the
 CICIoMT2024 dataset"; replay is not live; probabilities are not confidences.
 
-Last updated: 2026-12-01, after Stage D0.
+Last updated: 2026-12-01, after the Stage D0 decisions (ADR-009 accepted, ADR-010).
 
 ---
 
@@ -58,6 +58,8 @@ Last updated: 2026-12-01, after Stage D0.
   to live traffic. The decision is deferred to Stage D, with the D0 re-sample as evidence.
 
 ### F5. Supporting facts (engineering)
+- Models: Stages A–C used `rf200_full` (fit on the v1 sample). Since Stage D0 the replay default is `rf200_v2_full`
+  (same settings, fit on the v2 sample; ADR-010); v1 stays selectable. Every Stage C number below is a **v1** result.
 - The replay result reproduces the earlier offline RF200 run exactly: 84.46% accuracy, 83.04% macro F1
   (`results/replay_20261201T092340Z-7e9f/metrics.json`; earlier run in `results/random_forest_tuning_results.csv`,
   row "More Trees").
@@ -90,9 +92,11 @@ Last updated: 2026-12-01, after Stage D0.
   0.9456. A block-grouped split (one group per capture block) is not computable, because benign and 8 other classes
   are a single block. Report-only reference: a v2-trained model on the v2 test subset has benign FPR **11.10%** and
   macro F1 0.8679 (`results/stageD0_test_v2_metrics.json`).
-- **Why it matters:** holding out whole stretches of a capture is the most honest in-train validation available, and
-  is proposed as the method for future choices (ADR-009, awaiting decision). It narrows, but does not close, the gap to
-  a different capture.
+- **Why it matters:** holding out whole stretches of a capture is the most honest in-train validation available. It is
+  now **the validation method for all future threshold and feature choices** (ADR-009, accepted). Its limits: it holds
+  out capture segments, not sessions, and it stays optimistic versus test (7.93% vs 11.10% benign FPR). Comparing
+  validation methods against the test FPR was a one-time use of the test set, at the user's instruction, and will not
+  be repeated for any choice.
 
 ### F9. Without IAT the model loses more on realistic splits (Stage D0)
 - **Numbers:** removing IAT lowers macro F1 from 0.9666 to 0.8227 on the v2 identical-vector split, and from 0.9456 to
@@ -160,7 +164,13 @@ Last updated: 2026-12-01, after Stage D0.
   validation rows, so a benign FPR has a standard error of roughly 0.7–1 percentage point. No cross-validation spread
   is reported yet.
 - **Test-set reuse.** The 200-tree setting was chosen by comparing scores on the test subset, so 84.46% is exploratory.
-  The Stage C report is for reporting only.
+  The Stage C report is for reporting only. The D0 test numbers were also used once to choose a validation method
+  (ADR-009); that will not be repeated for any choice.
+- **Threshold not re-checked.** The alert threshold t = 0.70 is PROVISIONAL. It was chosen for the v1 model and has not
+  been re-checked for the v2 replay model; the re-sweep waits for the Stage D feature decision (ADR-004).
+- **v2 replay model not fully evaluated in replay.** The full-test REPLAY report (Stage C) is for the v1 model. The v2
+  model's test numbers come from the report-only Stage D0 evaluation of an identically configured fit
+  (`results/stageD0_test_v2_metrics.json`). Its latency and RAM are not measured (30.4 MB on disk).
 - **Feature validity.** IAT appears to be a capture-clock artifact (F4). The definitions of the 45 features have not
   yet been checked against primary sources (Stage D). No live features exist yet.
 - **Replay ≠ live.** All results stream pre-computed dataset rows. They say nothing about live traffic, the Pi, MQTT
@@ -230,7 +240,13 @@ evaluation was run for reporting only.
 A: The one that holds out whole stretches of each capture (segment-grouped). It gives a benign FPR of 7.93%, closer
 to the 11.10% on a different capture than the 4.96% from the duplicate-grouped split, but still optimistic
 (`results/stageD0_validation_comparison.csv`). We could not hold out whole sessions, because benign traffic is one
-capture block in the training file.
+capture block in the training file. It is now the fixed validation method for all future choices (ADR-009), and we
+state openly that it stays optimistic.
+
+**Q: Which model does the demo use, and why did you change it?**
+A: Since Stage D0, the demo uses `rf200_v2_full`: the same Random Forest settings, trained on the seeded random v2
+sample instead of the first-N v1 sample (ADR-010). We changed the sample because of how the v1 sample was drawn
+(F7), not because of a test score. The old model can still be selected with `--dataset v1`.
 
 **Q: Why is the IPS not blocking anything?**
 A: A false block could delay cardiac telemetry, so blocking is a safety issue. The system is detection-only until

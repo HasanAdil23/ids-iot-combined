@@ -549,8 +549,41 @@ DDoS Publish Flood fell from 0.400 to 0.245. Not used for any choice (ADR-008).
   validation/test gap: any split inside train keeps the same sessions on both sides.
 - The block-grouped split the user asked for cannot be computed, because most classes, benign included, are one
   block in raw train. The segment-grouped substitute is the most test-like in-train method (benign FPR 7.93%) but does
-  not reach the v2 test level (11.10%). ADR-009 proposes it as the validation method: **awaiting user decision**.
+  not reach the v2 test level (11.10%). ADR-009 makes it the validation method (accepted, see the follow-up below).
 - Without IAT, every split loses a lot (v2 segment-grouped macro F1 0.9456 → 0.7826), and the adversarial AUC drops
   from 0.971 to 0.795. IAT is the strongest train-vs-test separator. This feeds the Stage D IAT decision.
 - The ARP Spoofing confusion survives the re-sample (95 of 111 v2 test false alerts). Stage D hypothesis 6 stands.
-- Open: re-export the replay model on v2? Re-sweep the threshold on v2 with the chosen split? Both wait for the user.
+- ~~Open: re-export on v2? Re-sweep the threshold?~~ Decided; see the follow-up below.
+
+### Stage D0 follow-up: user decisions (2026-12-01)
+1. **ADR-009 ACCEPTED.** The segment-grouped split is the validation method for all future threshold and feature
+   choices. Recorded limitations: it holds out capture segments, not sessions (9 single-block classes incl. benign), and
+   stays optimistic versus test (benign FPR 7.93% vs 11.10%). The test comparison was a one-time use and won't be repeated.
+2. **v2 re-export (ADR-010).** `scripts/export_v2_model.py` → `models/rf200_v2_full.joblib` (30.4 MB, sha256
+   `b3c2f1fcf36f…`, fit in 7.7 s) + `rf200_v2_full.meta.json`. Default for `run_replay.py` is now
+   `--dataset v2` (`rf200_v2_full` + `test_multiclass_v2.csv`); `--dataset v1` selects `rf200_full` + `test_multiclass.csv`.
+   `rf200_full` / `rf200_trainval` are unchanged. `bench_latency.py` is pinned to `rf200_full` (its results are v1).
+   `eval_replay.py` recognises both test files as test-set (reporting-only) data.
+3. **Threshold re-sweep deferred** until after Stage D (depends on the IAT decision). t = 0.70 stays PROVISIONAL and
+   has not been re-checked for `rf200_v2_full` (ADR-004 update).
+
+Commands run:
+```
+conda run -n ciciomt python scripts/export_v2_model.py
+conda run -n ciciomt python -m pytest -q                                                   # 54 passed in 6.92s
+conda run -n ciciomt python scripts/run_replay.py --scenario demo_burst --rate 200 --batch 64   # run 20261201T125431Z-006b
+conda run -n ciciomt python scripts/run_replay.py --scenario demo_mqtt  --rate 200 --batch 64   # run 20261201T125445Z-9adc
+conda run -n ciciomt python scripts/run_replay.py --dataset v1 --limit 64 --rate 0               # smoke test, run 20261201T125502Z-c795
+```
+The full test evaluation was **not** re-run (user instruction).
+
+Demo runs (REPLAY, v2 model on v2 test rows, 200 records/s, default policy, 5.0 s wall clock each):
+
+| scenario | benign_before (300) | attack burst (400) | benign_after (300) |
+|---|---|---|---|
+| demo_burst | 32 alerts | 400 alerts | 39 alerts |
+| demo_mqtt | 32 alerts | 398 alerts | 39 alerts |
+
+Compared with the v1 demo runs (63 / 400 / 68), the benign phases raise about half as many alerts. Both the model and
+the benign rows changed (the scenarios now sample from `test_multiclass_v2.csv`), so this is not a model comparison.
+These are test rows: nothing was tuned on them. In `demo_mqtt`, 2 of the 400 MQTT attack rows raised no alert.

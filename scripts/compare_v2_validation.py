@@ -1,6 +1,6 @@
 """Stage D0: compare validation methods on v1 and v2, plus a REPORT-ONLY test evaluation of a v2-trained model.
 
-Same RF200 settings and code as Stage A (ids/training.py). No bundle is saved; rf200_full stays the replay model.
+Same RF200 settings and code as Stage A (ids/training.py). No bundle is saved here (the v2 bundle is exported by scripts/export_v2_model.py).
 
 Fits
   v1  a grouped (identical vectors), 45 feat     re-run; must reproduce results/stageA_validation_summary.csv

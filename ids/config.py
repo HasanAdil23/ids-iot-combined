@@ -26,8 +26,17 @@ LABEL_COLUMNS = ("label", "binary_label")
 
 BENIGN_LABEL = "benign"
 
-# Model bundle used by the replay IDS (see docs/DECISIONS.md ADR-002).
-DEFAULT_BUNDLE = "rf200_full"
+# Model bundles. v1 = fit on the first-N v1 sample (ADR-002); v2 = fit on the seeded random v2 sample (ADR-010).
+V1_BUNDLE = "rf200_full"
+V2_BUNDLE = "rf200_v2_full"
+DEFAULT_BUNDLE = V2_BUNDLE
+
+# Replay datasets: each pairs a bundle with the test sample of the same sampling version. Default v2 (ADR-010).
+REPLAY_DATASETS = {
+    "v2": {"bundle": V2_BUNDLE, "data": PROCESSED_DIR / "test_multiclass_v2.csv"},
+    "v1": {"bundle": V1_BUNDLE, "data": TEST_MULTICLASS},
+}
+DEFAULT_REPLAY_DATASET = "v2"
 
 # Alert policy (docs/DECISIONS.md ADR-004).
 #   "predicted_attack"        -> alert when the predicted class is not benign (default, used for the replay demo)

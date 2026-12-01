@@ -140,8 +140,9 @@ results/
 | Stage B: detection engine (`ids/detector.py`), threshold sweep, latency | Done. Replay uses default policy (pred ≠ benign); optional threshold t = 0.70 is PROVISIONAL (ADR-004); n_jobs = 1 (ADR-005); ~14 ms per single record, ~17k rec/s at batch 1024 on the dev PC; model RSS +236 MB |
 | Stage C: replay IDS + alert logging (`ids/alerts.py`, `ids/replay.py`, `scripts/run_replay.py`, `scripts/eval_replay.py`) | Done. Full test-sample REPLAY: 84.46% acc / 83.04% macro F1 (matches earlier). **Benign FPR 21.5% default, 15.6% at t = 0.70** (validation said 4–5%), mostly benign→ARP Spoofing. Demos: `scenarios/demo_burst.json`, `demo_mqtt.json` |
 | Stage C review | Done (user, 2026-12-01). Key finding: validation FPR optimistic (same-session leakage). Old `*.pkl`/`*.keras` untracked. `docs/REPORT_NOTES.md` started |
-| Stage D0: random re-sample (`ids/sampling.py`, `scripts/build_v2_samples.py`, `check_sessions.py`, `compare_v2_validation.py`) | Done. `train/test_multiclass_v2.csv` + `_meta.csv` sidecars (ADR-008). Raw train vs test = different sessions (adversarial AUC 0.971). Block-grouped split not computable (benign is 1 block); segment-grouped substitute: benign FPR 7.93% vs v2 test 11.10% (report only). ADR-009 (validation method) **PROPOSED, awaiting user**. Replay model is still v1 `rf200_full` |
-| Stage D: feature parity research, IAT decision, ARP hypothesis | **Next**, after the user decides ADR-009 and whether to re-export on v2 |
+| Stage D0: random re-sample (`ids/sampling.py`, `scripts/build_v2_samples.py`, `check_sessions.py`, `compare_v2_validation.py`) | Done. `train/test_multiclass_v2.csv` + `_meta.csv` sidecars (ADR-008). Raw train vs test = different sessions (adversarial AUC 0.971). Block-grouped split not computable (benign is 1 block); segment-grouped substitute: benign FPR 7.93% vs v2 test 11.10% (report only). **ADR-009 ACCEPTED: segment-grouped split on v2 train is the validation method for all threshold/feature choices** (holds out segments, not sessions; optimistic vs test) |
+| D0 follow-up: v2 replay model (`scripts/export_v2_model.py`) | Done (ADR-010). `rf200_v2_full` (30.4 MB) is the replay default with `test_multiclass_v2.csv`; `--dataset v1` keeps `rf200_full`. Demos re-run OK. Full test eval NOT re-run on v2. Threshold re-sweep deferred until after Stage D; t = 0.70 stays PROVISIONAL (not re-checked for v2) |
+| Stage D: feature parity research, IAT decision, ARP hypothesis | **Next** (plan first, wait for OK) |
 | Stage E–H: live collection, live IDS, dashboard, IPS, evaluation | Not started |
 
 Updating this table is part of every stage's definition of done.
@@ -153,6 +154,7 @@ Updating this table is part of every stage's definition of done.
 #               never bare `python`: PATH also has an Espressif python and the WindowsApps stub
 # run tests:    conda run -n ciciomt python -m pytest -q   (pytest 9.1.1)
 # replay demo:  conda run -n ciciomt python scripts/run_replay.py --scenario demo_mqtt --rate 20 --batch 10
+#               (default --dataset v2 = rf200_v2_full + test_multiclass_v2.csv; add --dataset v1 for the old pair)
 # eval a run:   conda run -n ciciomt python scripts/eval_replay.py --run-id <run_id>   (or --latest)
 # shell in use: Git Bash (PowerShell also available)
 # versions:     Python 3.10.21, scikit-learn 1.7.2, pandas 2.3.3, numpy 2.2.6, joblib 1.6.0, xgboost 3.2.0, scipy 1.15.3

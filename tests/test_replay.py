@@ -93,3 +93,20 @@ def test_interrupt_flushes_and_marks_run(detector, source, tmp_path):
 def test_live_mode_refused(detector, source):
     with pytest.raises(ValueError):
         replay(build_plan(source, limit=5), detector, [], {**run_dict(), "mode": config.MODE_LIVE})
+
+
+def test_run_replay_dataset_flag_pairs_bundle_and_data():
+    import scripts_path_helper  # noqa: F401
+    import run_replay
+
+    v2 = run_replay.parse_args([])
+    assert v2.dataset == "v2" and v2.bundle == config.V2_BUNDLE and v2.data.endswith("test_multiclass_v2.csv")
+    v1 = run_replay.parse_args(["--dataset", "v1"])
+    assert v1.bundle == config.V1_BUNDLE and v1.data == str(config.TEST_MULTICLASS)
+    mixed = run_replay.parse_args(["--dataset", "v1", "--bundle", "x"])
+    assert mixed.bundle == "x" and mixed.data == str(config.TEST_MULTICLASS)
+
+
+def test_default_bundle_is_v2_and_v1_kept():
+    assert config.DEFAULT_BUNDLE == config.V2_BUNDLE == "rf200_v2_full"
+    assert config.REPLAY_DATASETS["v1"]["bundle"] == "rf200_full"

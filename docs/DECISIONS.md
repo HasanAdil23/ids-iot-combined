@@ -90,7 +90,10 @@ Short ADR-style records. Newest at the bottom. Each entry: **Context → Decisio
 - **Consequences:**
   - The value comes from in-train validation, which Stage A showed is optimistic, because it shares capture stretches
     with the training data. Expect a higher benign FPR on new captures.
-  - Re-run `scripts/choose_threshold.py` after Stage D0 and update this ADR.
+  - ~~Re-run `scripts/choose_threshold.py` after Stage D0 and update this ADR.~~ **Update 2026-12-01 (user):** the
+    re-sweep is **deferred until after Stage D**, because it depends on the final feature set (the IAT decision). It
+    will use the ADR-009 split on v2. Until then t = 0.70 stays **PROVISIONAL**. It was chosen for `rf200_trainval`
+    (v1) and has not been re-checked for the v2 replay model `rf200_v2_full`.
   - The scores are uncalibrated, so they are never shown as "confidence".
 
 ## ADR-005: Single-threaded inference (n_jobs = 1) at run time
@@ -166,12 +169,11 @@ Short ADR-style records. Newest at the bottom. Each entry: **Context → Decisio
   capture instead of one early stretch), **not** by any test result. The report-only v2 test evaluation
   (macro F1 0.8679, benign FPR 11.10%) was run after this decision and must not be quoted as the reason for it.
 - **Consequences:** v2 numbers are not directly comparable with v1 test numbers, because the test sample changed too.
-  Duplicates are kept, as in v1. The replay model `rf200_full` is still the v1 model; re-exporting it on v2 is a
-  separate decision (open).
+  Duplicates are kept, as in v1. Re-exporting the replay model on v2: see ADR-010.
 
-## ADR-009: Validation method for future threshold and feature choices: segment-grouped split (PROPOSED)
+## ADR-009: Validation method for future threshold and feature choices: segment-grouped split
 
-- **Date / stage:** 2026-12-01, Stage D0. **Status: PROPOSED, awaiting user confirmation.**
+- **Date / stage:** 2026-12-01, Stage D0. **Status: ACCEPTED by the user, 2026-12-01.**
 - **Context:** the user asked for a block-grouped split (groups = contiguous label block in the raw file, a session
   proxy) and, if its benign FPR approached the test-like level, to record it as the candidate validation method.
   - **The block-grouped split is not computable**: in raw train, 9 of 18 classes are a single block, including benign
@@ -189,12 +191,39 @@ Short ADR-style records. Newest at the bottom. Each entry: **Context → Decisio
   | **segment-grouped (substitute for block-grouped)** | **7.93%** | **0.9456** |
   | report-only: v2-trained model on v2 test | 11.10% | 0.8679 |
 
-- **Proposal:** use the segment-grouped split for all future threshold and feature choices. It is the most test-like
-  of the in-train methods (benign FPR 7.93% vs 4.96%), but it **does not close the gap** to the test level (11.10%) and
-  is still optimistic on macro F1. With about 1,000 benign rows on each side, 7.93% vs 11.10% is roughly 2–3 standard
-  errors apart, so the remaining gap is probably real. Expect validation-chosen thresholds to look better than they
-  will on other captures.
-- **Caveat:** comparing validation methods against the test benign FPR is itself one use of the test set. It was made
-  once, at the user's explicit instruction, to choose a method, not a threshold, feature or hyperparameter.
-- **Consequences if accepted:** ADR-004's threshold (t = 0.70) is re-swept on v2 with this split; Stage D ablations
-  (no IAT, ARP hypothesis) report this split first.
+- **Decision:** the segment-grouped split on v2 train (`ids.training.per_class_group_split` over 10 contiguous
+  segments per raw block, `random_state=42`, 20% of segments per class) is **the validation method for all future
+  threshold and feature choices**. It is the most test-like of the in-train methods (benign FPR 7.93% vs 4.96%).
+- **Limitations (recorded at the user's request):**
+  - It holds out **capture segments, not sessions**. 9 classes, including benign, are a single block in raw train, so
+    no in-train split can hold out a different benign session.
+  - It **stays optimistic versus test**: benign FPR 7.93% vs 11.10% on the v2 test subset, and macro F1 0.9456 vs
+    0.8679. With about 1,000 benign rows on each side, the FPR gap is roughly 2–3 standard errors, so it is probably
+    real. Expect validation-chosen thresholds to look better than they will on other captures.
+- **Use of the test set:** comparing validation methods against the test benign FPR was a **one-time** use of the test
+  set, made at the user's explicit instruction to choose a validation *method*. It will **not be repeated** for any
+  threshold, feature or hyperparameter choice.
+- **Consequences:** Stage D ablations (no IAT, ARP hypothesis) report this split first. The ADR-004 threshold re-sweep
+  will use it, but is deferred until after Stage D (see ADR-004).
+
+## ADR-010: `rf200_v2_full` is the default replay model; v1 kept and selectable
+
+- **Date / stage:** 2026-12-01, after Stage D0 (user decision).
+- **Context:** ADR-008 moved the samples to v2 on methodology grounds. The replay demo still used `rf200_full`
+  (fit on the v1 first-N sample).
+- **Decision:**
+  - New bundle `rf200_v2_full` (`scripts/export_v2_model.py`): the same RF200 settings (`ids.training.make_rf`), fit on
+    all 82,913 rows of `train_multiclass_v2.csv`. Its metadata records the v2 sampling (ADR-008) and the ADR-009
+    validation numbers (macro F1 0.9456, benign FPR 7.93%), copied from `results/stageD0_validation_comparison.csv`.
+  - `config.DEFAULT_BUNDLE = "rf200_v2_full"`. `scripts/run_replay.py --dataset {v2,v1}` picks the bundle and the test
+    sample as a pair (default v2: `rf200_v2_full` + `test_multiclass_v2.csv`; v1: `rf200_full` + `test_multiclass.csv`).
+    `--bundle` / `--data` still override.
+  - `rf200_full` and `rf200_trainval` are kept unchanged. `scripts/bench_latency.py` is pinned to `rf200_full`, because
+    `results/latency_stageB.csv` was measured on it.
+- **Consequences:**
+  - The Stage C reference report (`results/replay_20261201T092340Z-7e9f/`) is a **v1** result and stays labelled as such.
+    The full test evaluation was not re-run on v2 (user instruction); the only v2 test numbers are the report-only
+    D0 ones (`results/stageD0_test_v2_metrics.json`), from a model fit with the same code, data and seed (not
+    checked to be byte-identical to this bundle).
+  - `rf200_v2_full` is 30.4 MB on disk (v1: 23.5 MB). Its latency and RAM have not been measured.
+  - The t = 0.70 threshold was not re-checked for this model (ADR-004 update). Both models still use IAT.

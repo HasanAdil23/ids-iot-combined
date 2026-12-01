@@ -9,6 +9,11 @@ Examples (from the repo root):
   conda run -n ciciomt python scripts/run_replay.py --scenario demo_mqtt --rate 20 --batch 10
   # whole test sample as fast as possible (for scripts/eval_replay.py)
   conda run -n ciciomt python scripts/run_replay.py --rate 0 --batch 1024
+  # the old v1 model on the v1 test sample
+  conda run -n ciciomt python scripts/run_replay.py --dataset v1 --scenario demo_burst
+
+--dataset picks a matching pair of model bundle and test sample (default v2: rf200_v2_full + test_multiclass_v2.csv,
+ADR-010; v1: rf200_full + test_multiclass.csv). --bundle / --data override either half.
 """
 
 import argparse
@@ -27,7 +32,9 @@ TAG = f"[{config.MODE_REPLAY}]"
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description="REPLAY IDS run over a processed CICIoMT2024 CSV (not live traffic).")
-    p.add_argument("--data", default=str(config.TEST_MULTICLASS), help="processed CSV to replay")
+    p.add_argument("--dataset", choices=sorted(config.REPLAY_DATASETS), default=config.DEFAULT_REPLAY_DATASET,
+                   help="sampling version: picks the model bundle and the test sample together")
+    p.add_argument("--data", help="processed CSV to replay (overrides --dataset)")
     p.add_argument("--scenario", help="scenario name in scenarios/ or path to a JSON file")
     p.add_argument("--classes", nargs="+", help="only replay these labels (exact strings)")
     p.add_argument("--shuffle", action="store_true", help="seeded shuffle instead of file order")
@@ -35,14 +42,18 @@ def parse_args(argv=None):
     p.add_argument("--limit", type=int, help="replay at most this many rows")
     p.add_argument("--rate", type=float, default=200.0, help="records per second; 0 = as fast as possible")
     p.add_argument("--batch", type=int, default=64, help="records per detector call")
-    p.add_argument("--bundle", default=config.DEFAULT_BUNDLE)
+    p.add_argument("--bundle", help="model bundle name (overrides --dataset)")
     p.add_argument("--policy", choices=config.ALERT_POLICIES, default=config.ALERT_POLICY)
     p.add_argument("--min-attack-proba", type=float, default=config.MIN_ATTACK_PROBA,
                    help="threshold for --policy attack_proba_threshold (PROVISIONAL, ADR-004)")
     p.add_argument("--db", default=str(config.ALERTS_DB))
     p.add_argument("--csv-dir", default=str(config.ALERTS_CSV_DIR))
     p.add_argument("--notes", default="")
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    chosen = config.REPLAY_DATASETS[args.dataset]
+    args.bundle = args.bundle or chosen["bundle"]
+    args.data = args.data or str(chosen["data"])
+    return args
 
 
 def main(argv=None):

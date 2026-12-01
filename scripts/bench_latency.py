@@ -24,9 +24,12 @@ import sklearn
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from ids.config import DEFAULT_BUNDLE, RESULTS_DIR, TRAIN_MULTICLASS  # noqa: E402
+from ids.config import RESULTS_DIR, TRAIN_MULTICLASS, V1_BUNDLE  # noqa: E402
 from ids.detector import Detector  # noqa: E402
 from ids.schema import validate_features  # noqa: E402
+
+# Pinned to the v1 bundle: results/latency_stageB.csv was measured on it (Stage B). Not the replay default any more.
+DEFAULT_BUNDLE = V1_BUNDLE
 
 BATCH_SIZES = [1, 32, 256, 1024]
 REPEATS = {1: 200, 32: 100, 256: 50, 1024: 20}

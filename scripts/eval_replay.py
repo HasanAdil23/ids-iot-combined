@@ -135,7 +135,7 @@ def main(argv=None):
         "requested_rate": run["rate"],
     }
 
-    is_test = run["data_file"] == config.TEST_MULTICLASS.name
+    is_test = run["data_file"] in {d["data"].name for d in config.REPLAY_DATASETS.values()}
     metrics = {
         "mode": config.MODE_REPLAY,
         "run": {k: run[k] for k in ("run_id", "started_utc", "ended_utc", "status", "model_hash", "data_file",
