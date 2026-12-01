@@ -1,0 +1,19 @@
+true \ predicted,ARP Spoofing,DDoS ICMP,DDoS Publish Flood,DDoS SYN,DDoS TCP,DDoS UDP,DoS Connect Flood,DoS ICMP,DoS Publish Flood,DoS SYN,DoS TCP,DoS UDP,Malformed Data,OS Scan,Ping Sweep,Port Scan,Recon VulScan,benign
+ARP Spoofing,866,0,0,0,0,0,0,0,0,0,0,0,20,6,7,0,73,28
+DDoS ICMP,0,998,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0
+DDoS Publish Flood,0,0,140,0,0,0,0,0,860,0,0,0,0,0,0,0,0,0
+DDoS SYN,0,0,2,992,0,0,0,0,0,1,0,0,0,2,0,1,0,2
+DDoS TCP,0,0,0,0,998,0,0,0,0,0,2,0,0,0,0,0,0,0
+DDoS UDP,0,0,0,0,0,998,0,0,0,0,0,1,0,0,0,0,1,0
+DoS Connect Flood,0,0,0,0,0,0,999,0,0,0,0,0,1,0,0,0,0,0
+DoS ICMP,2,4,0,0,0,0,0,993,0,0,0,0,1,0,0,0,0,0
+DoS Publish Flood,0,0,0,0,0,0,0,0,1000,0,0,0,0,0,0,0,0,0
+DoS SYN,0,0,0,1,0,0,0,0,0,999,0,0,0,0,0,0,0,0
+DoS TCP,0,0,0,0,0,0,0,0,0,0,1000,0,0,0,0,0,0,0
+DoS UDP,0,0,0,0,0,1,0,0,0,0,0,999,0,0,0,0,0,0
+Malformed Data,15,0,0,0,0,0,0,0,0,0,0,0,969,9,0,0,2,5
+OS Scan,26,0,0,0,0,0,0,0,0,0,0,0,33,800,4,110,15,12
+Ping Sweep,16,0,0,0,0,0,0,0,0,0,0,0,4,1,161,1,0,3
+Port Scan,19,0,0,0,0,0,0,0,0,0,0,0,1,49,0,918,12,1
+Recon VulScan,73,0,1,0,0,0,0,0,0,0,0,0,92,155,26,12,471,170
+benign,95,0,0,0,0,0,0,0,0,0,0,0,6,6,0,0,4,889

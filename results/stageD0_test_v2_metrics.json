@@ -1,0 +1,19 @@
+{
+  "note": "TEST-SET evaluation for reporting only. No threshold, feature or hyperparameter choice may be based on it. Sampled 17,186-row v2 multiclass test subset.",
+  "train_file": "train_multiclass_v2.csv",
+  "test_file": "test_multiclass_v2.csv",
+  "accuracy": 0.8838589549633422,
+  "macro_precision": 0.9015704591176237,
+  "macro_recall": 0.8830328554360812,
+  "macro_f1": 0.8678895238342913,
+  "benign_fpr": 0.111,
+  "attack_detection_rate": 0.9863462251328309,
+  "n_test": 17186,
+  "benign_predictions": {
+    "ARP Spoofing": 95,
+    "Malformed Data": 6,
+    "OS Scan": 6,
+    "Recon VulScan": 4,
+    "benign": 889
+  }
+}

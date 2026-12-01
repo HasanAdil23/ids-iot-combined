@@ -1,0 +1,200 @@
+{
+  "test": {
+    "built_utc": "2026-12-01T12:33:51+00:00",
+    "raw_file": "test.csv",
+    "raw_bytes": 377916846,
+    "raw_sha256": "6776674ff67ca597c24b9058de92ceb606c6e0731a2c6d6f70ccf92b7529261d",
+    "raw_rows": 1614182,
+    "raw_blocks": 20,
+    "cap_per_class": 1000,
+    "seed": 42,
+    "method": "per class, numpy default_rng(seed).choice(min(cap, n_class)) without replacement over raw row positions, classes in sorted label order; shuffle with default_rng(seed + 1)",
+    "classes": {
+      "ARP Spoofing": {
+        "raw_rows": 1744,
+        "sampled": 1000
+      },
+      "DDoS ICMP": {
+        "raw_rows": 349699,
+        "sampled": 1000
+      },
+      "DDoS Publish Flood": {
+        "raw_rows": 8416,
+        "sampled": 1000
+      },
+      "DDoS SYN": {
+        "raw_rows": 172397,
+        "sampled": 1000
+      },
+      "DDoS TCP": {
+        "raw_rows": 182598,
+        "sampled": 1000
+      },
+      "DDoS UDP": {
+        "raw_rows": 362070,
+        "sampled": 1000
+      },
+      "DoS Connect Flood": {
+        "raw_rows": 45047,
+        "sampled": 1000
+      },
+      "DoS ICMP": {
+        "raw_rows": 98432,
+        "sampled": 1000
+      },
+      "DoS Publish Flood": {
+        "raw_rows": 8505,
+        "sampled": 1000
+      },
+      "DoS SYN": {
+        "raw_rows": 98595,
+        "sampled": 1000
+      },
+      "DoS TCP": {
+        "raw_rows": 82096,
+        "sampled": 1000
+      },
+      "DoS UDP": {
+        "raw_rows": 137553,
+        "sampled": 1000
+      },
+      "Malformed Data": {
+        "raw_rows": 1747,
+        "sampled": 1000
+      },
+      "OS Scan": {
+        "raw_rows": 3834,
+        "sampled": 1000
+      },
+      "Ping Sweep": {
+        "raw_rows": 186,
+        "sampled": 186
+      },
+      "Port Scan": {
+        "raw_rows": 22622,
+        "sampled": 1000
+      },
+      "Recon VulScan": {
+        "raw_rows": 1034,
+        "sampled": 1000
+      },
+      "benign": {
+        "raw_rows": 37607,
+        "sampled": 1000
+      }
+    },
+    "outputs": {
+      "test_multiclass_v2.csv": {
+        "rows": 17186,
+        "sha256": "471d5274e94e3795911e1da206b22ddd9835d2fc70b33fd3f7a8d63e64c2857c"
+      },
+      "test_multiclass_v2_meta.csv": {
+        "rows": 17186,
+        "sha256": "5f93a396ff5793af258fb26d7f3185dd3b8ead14266e53a91c6a71f65e30d3e4"
+      }
+    },
+    "feature_hash_sha256": "fb55f808ff0c9732ee7304f1464d33ff075fa6c58227a85d88b4faeba17470f3",
+    "script_sha256": "c297cc4e51ff46b0521dc78940dfb48c18e06a35ec47c818892aa2b7de6cae31",
+    "sampling_module_sha256": "decefb5dd3575dfe5fa3caaa523c8520ba245594e1f56badd5b3f3ac35b2fd77",
+    "seconds": 13.6
+  },
+  "train": {
+    "built_utc": "2026-12-01T12:35:22+00:00",
+    "raw_file": "train.csv",
+    "raw_bytes": 1702436224,
+    "raw_sha256": "d78095e8ffcde58d074500701ebfc548c4254da94fe998428eaa953edc4a1ac7",
+    "raw_rows": 7160831,
+    "raw_blocks": 45,
+    "cap_per_class": 5000,
+    "seed": 42,
+    "method": "per class, numpy default_rng(seed).choice(min(cap, n_class)) without replacement over raw row positions, classes in sorted label order; shuffle with default_rng(seed + 1)",
+    "classes": {
+      "ARP Spoofing": {
+        "raw_rows": 16047,
+        "sampled": 5000
+      },
+      "DDoS ICMP": {
+        "raw_rows": 1537476,
+        "sampled": 5000
+      },
+      "DDoS Publish Flood": {
+        "raw_rows": 27623,
+        "sampled": 5000
+      },
+      "DDoS SYN": {
+        "raw_rows": 801962,
+        "sampled": 5000
+      },
+      "DDoS TCP": {
+        "raw_rows": 804465,
+        "sampled": 5000
+      },
+      "DDoS UDP": {
+        "raw_rows": 1635956,
+        "sampled": 5000
+      },
+      "DoS Connect Flood": {
+        "raw_rows": 185809,
+        "sampled": 5000
+      },
+      "DoS ICMP": {
+        "raw_rows": 416292,
+        "sampled": 5000
+      },
+      "DoS Publish Flood": {
+        "raw_rows": 44376,
+        "sampled": 5000
+      },
+      "DoS SYN": {
+        "raw_rows": 441903,
+        "sampled": 5000
+      },
+      "DoS TCP": {
+        "raw_rows": 380384,
+        "sampled": 5000
+      },
+      "DoS UDP": {
+        "raw_rows": 566950,
+        "sampled": 5000
+      },
+      "Malformed Data": {
+        "raw_rows": 5130,
+        "sampled": 5000
+      },
+      "OS Scan": {
+        "raw_rows": 16832,
+        "sampled": 5000
+      },
+      "Ping Sweep": {
+        "raw_rows": 740,
+        "sampled": 740
+      },
+      "Port Scan": {
+        "raw_rows": 83981,
+        "sampled": 5000
+      },
+      "Recon VulScan": {
+        "raw_rows": 2173,
+        "sampled": 2173
+      },
+      "benign": {
+        "raw_rows": 192732,
+        "sampled": 5000
+      }
+    },
+    "outputs": {
+      "train_multiclass_v2.csv": {
+        "rows": 82913,
+        "sha256": "0c9211504f1b6dcffec3a6b7b15198fde02227f5dadfe4b4c93efef44446f803"
+      },
+      "train_multiclass_v2_meta.csv": {
+        "rows": 82913,
+        "sha256": "b02f64c9d803e702ccbbaf2a3100311ea7770c71242a0d908f3c1cfc1299850c"
+      }
+    },
+    "feature_hash_sha256": "fb55f808ff0c9732ee7304f1464d33ff075fa6c58227a85d88b4faeba17470f3",
+    "script_sha256": "c297cc4e51ff46b0521dc78940dfb48c18e06a35ec47c818892aa2b7de6cae31",
+    "sampling_module_sha256": "decefb5dd3575dfe5fa3caaa523c8520ba245594e1f56badd5b3f3ac35b2fd77",
+    "seconds": 80.2
+  }
+}

@@ -467,3 +467,90 @@ Run `20261201T092340Z-7e9f`, `rf200_full`, all 17,186 rows of `test_multiclass.c
   from the confusion analysis of the 100-tree baseline; this run uses RF200. Different models, so no discrepancy.
 - `DDoS Connect Flood` is not in the processed samples, so the MQTT demo uses the four MQTT classes that are.
 - Per-record `ts_utc` is the replay detection time, since the dataset rows have no capture timestamps.
+
+---
+
+## Stage D0: random re-sample (2026-12-01)
+
+### Done
+- Housekeeping: `models/*_xgboost.json` untracked too (`afbaeef`), after `*.pkl`/`*.keras` (`8a31a63`).
+- `ids/sampling.py` + `scripts/build_v2_samples.py`: two-pass, chunked, read-only seeded sampling (ADR-008).
+  Refuses to overwrite. Sidecar `*_multiclass_v2_meta.csv` (raw_row_index, block_id), scan cache `v2_scan_*.npz`,
+  manifest `manifest_v2.json` (copy `results/stageD0_manifest.json`).
+- `ids/training.py`: Stage A helpers moved here unchanged from `scripts/export_ids_model.py` (which now imports them),
+  plus `duplicate_groups`, `grouped_split`, `per_class_group_split`, `split_coverage`.
+  The v1 re-run reproduces `results/stageA_validation_summary.csv` exactly (checked in the script, tolerance 1e-12).
+- `scripts/check_sessions.py`: checks (a)–(e) on whether raw train and raw test are different capture sessions.
+- `scripts/compare_v2_validation.py`: v1 vs v2 validation, block-grouped (not computable), segment-grouped substitute,
+  report-only v2 test.
+- 9 new tests (52 total).
+
+### Commands run
+```
+conda run -n ciciomt python scripts/build_v2_samples.py --split test    # 13.6 s (raw test 1,614,182 rows)
+conda run -n ciciomt python scripts/build_v2_samples.py --split train   # 80.2 s (raw train 7,160,831 rows)
+conda run -n ciciomt python scripts/check_sessions.py                   # 2 min 29 s
+conda run -n ciciomt python scripts/compare_v2_validation.py            # 2 min 8 s
+conda run -n ciciomt python -m pytest -q                                # 52 passed in 7.90s
+```
+Runtime check: the test split ran first. The projected train time (~1.5 min) was far under 10 min, so train was run.
+
+### v2 samples (manifest)
+- Raw train: 7,160,831 rows, sha256 `d78095e8ffcd…`; raw test: 1,614,182 rows, sha256 `6776674ff67c…`.
+- `train_multiclass_v2.csv`: 82,913 rows, sha256 `0c9211504f1b…`; `test_multiclass_v2.csv`: 17,186 rows,
+  sha256 `471d5274e94e…`. Same totals as v1, because the raw class sizes are the same and only Ping Sweep (740 / 186)
+  and Recon VulScan train (2,173) are below the caps; they are taken whole, as in v1.
+- Raw rows per class are in the manifest (e.g. benign 192,732 train / 37,607 test; ARP Spoofing 16,047 / 1,744).
+
+### Are raw train and raw test different capture sessions? Yes, by every check
+- **(a) File order** (`results/stageD0_blocks.csv`): raw train has 45 contiguous label blocks, raw test 20. In train,
+  9 classes are one block (benign, ARP Spoofing, DDoS/DoS Publish Flood, Malformed Data, OS Scan, Ping Sweep, Port
+  Scan, Recon VulScan); the floods have 2–7 blocks. In test, 16 classes are one block. Every v1 class sample sat inside
+  one block and covered a small early stretch of it (train benign: first 2.6% of its block).
+- **(b) Exact overlap** (`results/stageD0_overlap.csv`): only 13,533 of 1,614,182 raw test rows (0.84%) have their exact
+  feature vector anywhere in raw train, all within the same class and only in DDoS ICMP, DDoS SYN, DDoS TCP, DoS ICMP,
+  DoS SYN, DoS TCP and Port Scan. No benign, ARP or MQTT-class test row occurs in train.
+- **(c) IAT shift** (`results/stageD0_iat_shift.csv`): KS statistic train vs test is 0.78–0.98 for the 11 flood/DoS
+  classes, 0.49 for benign and ARP Spoofing, 0.11 for Ping Sweep.
+- **(d) Adversarial validation** (`results/stageD0_adversarial_auc.csv`): an RF separates v2-train from v2-test rows
+  with 5-fold AUC **0.971** (all classes, 45 features), **0.795 without IAT**. Benign: 0.903 / 0.677 without IAT.
+  ARP Spoofing: 0.983 / 0.961. IAT has importance 0.44 in the separating model, then Srate 0.10 and Rate 0.10.
+- **(e) IAT vs position** (`results/stageD0_iat_position.csv`): within single train blocks, Spearman(IAT, raw row
+  position) is −0.77 (DDoS ICMP), +0.75 (DDoS UDP), −0.76 (DoS SYN), −0.46 (DoS UDP); near 0 for most others,
+  benign 0.03. So IAT drifts with position in some captures but not all.
+
+### Validation comparison (`results/stageD0_validation_comparison.csv`, `stageD0_per_class.csv`)
+
+| data | fit | macro F1 | benign FPR | attack detection |
+|---|---|---|---|---|
+| v1 | a grouped (identical vectors) | 0.9723 | 4.33% | 99.62% |
+| v1 | b random | 0.9673 | 5.40% | 99.69% |
+| v1 | c grouped, no IAT | 0.8785 | 7.68% | 99.38% |
+| v2 | a grouped (identical vectors) | 0.9666 | 4.96% | 99.67% |
+| v2 | b random | 0.9655 | 6.80% | 99.73% |
+| v2 | c grouped, no IAT | 0.8227 | 10.01% | 99.37% |
+| v2 | d block-grouped | **not computable** (9 single-block classes incl. benign) | – | – |
+| v2 | e segment-grouped (substitute for d) | 0.9456 | **7.93%** | 99.59% |
+| v2 | f segment-grouped, no IAT | 0.7826 | 13.01% | 98.96% |
+
+Segment-grouped: each raw block cut into 10 contiguous segments; per class, a seeded 20% of segments go to validation.
+A first run with `StratifiedGroupKFold` on the same groups put **all benign rows in train** (benign FPR undefined), so it
+was replaced by `per_class_group_split` before any comparison was made. Coverage: `results/stageD0_split_coverage.csv`.
+
+### REPORT ONLY: v2-trained RF200 on `test_multiclass_v2.csv` (`results/stageD0_test_v2_*`)
+Accuracy 88.39%, macro F1 86.79%, **benign FPR 11.10%** (111 / 1,000: ARP Spoofing 95, Malformed Data 6, OS Scan 6,
+Recon VulScan 4), attack detection 98.63%, on the sampled 17,186-row v2 multiclass test subset. For comparison only,
+v1 model on v1 test: 84.46% / 83.04% / 21.50%. Both the train and the test sample changed, so the difference is not
+attributable to the model alone. Per class, DoS SYN F1 rose from 0.586 to 0.999 and DDoS SYN from 0.771 to 0.996, while
+DDoS Publish Flood fell from 0.400 to 0.245. Not used for any choice (ADR-008).
+
+### Interpretation / open issues
+- Raw train and raw test are clearly different captures. That supports the same-session-leakage explanation for the
+  validation/test gap: any split inside train keeps the same sessions on both sides.
+- The block-grouped split the user asked for cannot be computed, because most classes, benign included, are one
+  block in raw train. The segment-grouped substitute is the most test-like in-train method (benign FPR 7.93%) but does
+  not reach the v2 test level (11.10%). ADR-009 proposes it as the validation method: **awaiting user decision**.
+- Without IAT, every split loses a lot (v2 segment-grouped macro F1 0.9456 → 0.7826), and the adversarial AUC drops
+  from 0.971 to 0.795. IAT is the strongest train-vs-test separator. This feeds the Stage D IAT decision.
+- The ARP Spoofing confusion survives the re-sample (95 of 111 v2 test false alerts). Stage D hypothesis 6 stands.
+- Open: re-export the replay model on v2? Re-sweep the threshold on v2 with the chosen split? Both wait for the user.

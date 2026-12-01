@@ -140,8 +140,9 @@ results/
 | Stage B: detection engine (`ids/detector.py`), threshold sweep, latency | Done. Replay uses default policy (pred ≠ benign); optional threshold t = 0.70 is PROVISIONAL (ADR-004); n_jobs = 1 (ADR-005); ~14 ms per single record, ~17k rec/s at batch 1024 on the dev PC; model RSS +236 MB |
 | Stage C: replay IDS + alert logging (`ids/alerts.py`, `ids/replay.py`, `scripts/run_replay.py`, `scripts/eval_replay.py`) | Done. Full test-sample REPLAY: 84.46% acc / 83.04% macro F1 (matches earlier). **Benign FPR 21.5% default, 15.6% at t = 0.70** (validation said 4–5%), mostly benign→ARP Spoofing. Demos: `scenarios/demo_burst.json`, `demo_mqtt.json` |
 | Stage C review | Done (user, 2026-12-01). Key finding: validation FPR optimistic (same-session leakage). Old `*.pkl`/`*.keras` untracked. `docs/REPORT_NOTES.md` started |
-| Stage D0: random re-sample (`*_v2.csv`) | **Next.** Approved in principle; plan awaiting user OK |
-| Stage D–H: feature parity, live collection, live IDS, dashboard, IPS, evaluation | Not started |
+| Stage D0: random re-sample (`ids/sampling.py`, `scripts/build_v2_samples.py`, `check_sessions.py`, `compare_v2_validation.py`) | Done. `train/test_multiclass_v2.csv` + `_meta.csv` sidecars (ADR-008). Raw train vs test = different sessions (adversarial AUC 0.971). Block-grouped split not computable (benign is 1 block); segment-grouped substitute: benign FPR 7.93% vs v2 test 11.10% (report only). ADR-009 (validation method) **PROPOSED, awaiting user**. Replay model is still v1 `rf200_full` |
+| Stage D: feature parity research, IAT decision, ARP hypothesis | **Next**, after the user decides ADR-009 and whether to re-export on v2 |
+| Stage E–H: live collection, live IDS, dashboard, IPS, evaluation | Not started |
 
 Updating this table is part of every stage's definition of done.
 

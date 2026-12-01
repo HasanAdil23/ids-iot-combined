@@ -147,3 +147,54 @@ Short ADR-style records. Newest at the bottom. Each entry: **Context → Decisio
 - **Consequences:** demos are reproducible, row for row. Both scenarios use seed 42 in the same phase positions, so
   their benign phases contain the same rows. These are test rows, so the demos are for showing the system only; no
   choice may be tuned on them.
+
+## ADR-008: v2 samples: seeded random per-class sampling from the raw files
+
+- **Date / stage:** 2026-12-01, Stage D0
+- **Context:** the v1 samples keep the first N rows of each class in raw-file order (`create_binary_sample.py`).
+  Stage D0 measured what that means: in raw train, every class's v1 sample lies inside **one** contiguous label block,
+  and covers only a small, fixed stretch of the capture (benign: the first 2.6% of a 192,732-row block; DDoS UDP: 0.3%)
+  (`results/stageD0_blocks.csv`).
+- **Decision:** build `train_multiclass_v2.csv` / `test_multiclass_v2.csv` with `ids/sampling.py`. Per class,
+  `numpy.random.default_rng(42).choice(min(cap, n_class))` without replacement over all raw row positions (classes in
+  sorted label order), caps 5,000 train / 1,000 test as in v1, then a seeded shuffle (`default_rng(43)`). The raw
+  files are read only, in 200k-row chunks; the result does not depend on the chunk size (tested). Same 47-column
+  layout as v1, so the 45-feature contract is unchanged; `raw_row_index` and `block_id` go in a sidecar
+  (`*_multiclass_v2_meta.csv`), never in the sample. Seed, method, raw and output SHA-256s and per-class counts are in
+  `data/processed/ciciomt2024/manifest_v2.json` (copy: `results/stageD0_manifest.json`). v1 files are untouched.
+- **Justification:** moving to v2 is justified by **sampling methodology** (each class sample now spans its whole
+  capture instead of one early stretch), **not** by any test result. The report-only v2 test evaluation
+  (macro F1 0.8679, benign FPR 11.10%) was run after this decision and must not be quoted as the reason for it.
+- **Consequences:** v2 numbers are not directly comparable with v1 test numbers, because the test sample changed too.
+  Duplicates are kept, as in v1. The replay model `rf200_full` is still the v1 model; re-exporting it on v2 is a
+  separate decision (open).
+
+## ADR-009: Validation method for future threshold and feature choices: segment-grouped split (PROPOSED)
+
+- **Date / stage:** 2026-12-01, Stage D0. **Status: PROPOSED, awaiting user confirmation.**
+- **Context:** the user asked for a block-grouped split (groups = contiguous label block in the raw file, a session
+  proxy) and, if its benign FPR approached the test-like level, to record it as the candidate validation method.
+  - **The block-grouped split is not computable**: in raw train, 9 of 18 classes are a single block, including benign
+    (`results/stageD0_blocks.csv`). Each would land entirely in train or entirely in validation.
+  - Substitute, labelled as such: cut each raw block into 10 contiguous segments by raw row position; for each class,
+    a seeded 20% of its segments go to validation (`ids.training.per_class_group_split`). Every class gets 15–25%
+    validation rows (`results/stageD0_split_coverage.csv`). This holds out stretches of a capture, not new sessions.
+    (A first attempt with `StratifiedGroupKFold` on the same groups put all benign rows in train, so it was replaced.)
+- **Numbers** (v2 train, RF200, default rule; `results/stageD0_validation_comparison.csv`):
+
+  | validation method | benign FPR | macro F1 |
+  |---|---|---|
+  | grouped by identical vector (Stage A method) | 4.96% | 0.9666 |
+  | random stratified | 6.80% | 0.9655 |
+  | **segment-grouped (substitute for block-grouped)** | **7.93%** | **0.9456** |
+  | report-only: v2-trained model on v2 test | 11.10% | 0.8679 |
+
+- **Proposal:** use the segment-grouped split for all future threshold and feature choices. It is the most test-like
+  of the in-train methods (benign FPR 7.93% vs 4.96%), but it **does not close the gap** to the test level (11.10%) and
+  is still optimistic on macro F1. With about 1,000 benign rows on each side, 7.93% vs 11.10% is roughly 2–3 standard
+  errors apart, so the remaining gap is probably real. Expect validation-chosen thresholds to look better than they
+  will on other captures.
+- **Caveat:** comparing validation methods against the test benign FPR is itself one use of the test set. It was made
+  once, at the user's explicit instruction, to choose a method, not a threshold, feature or hyperparameter.
+- **Consequences if accepted:** ADR-004's threshold (t = 0.70) is re-swept on v2 with this split; Stage D ablations
+  (no IAT, ARP hypothesis) report this split first.

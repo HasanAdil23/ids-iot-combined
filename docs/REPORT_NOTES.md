@@ -4,7 +4,7 @@ Report-ready material, updated at the end of every stage. Every number here was 
 a file in `results/`. Wording rules (CLAUDE.md): say "on a sampled 17,186-row multiclass test subset", never "on the
 CICIoMT2024 dataset"; replay is not live; probabilities are not confidences.
 
-Last updated: 2026-12-01, after the Stage C review.
+Last updated: 2026-12-01, after Stage D0.
 
 ---
 
@@ -68,6 +68,45 @@ Last updated: 2026-12-01, after the Stage C review.
 - Latency on the dev PC (not the Pi), single-threaded: 14.1 ms for one record, 17,374 records/s at batch 1,024;
   loading the model adds about 236 MB RSS (`results/latency_stageB.csv`).
 
+### F6. The raw train and test files are different capture sessions (Stage D0)
+- **Numbers:** a classifier trained to tell v2-train rows from v2-test rows reaches 5-fold ROC AUC **0.971** with all
+  45 features and 0.795 without IAT; for benign rows alone 0.903 / 0.677 (`results/stageD0_adversarial_auc.csv`).
+  Only 13,533 of 1,614,182 raw test rows (0.84%) have their exact feature vector in raw train, and none of them are
+  benign, ARP Spoofing or MQTT-class rows (`results/stageD0_overlap.csv`). IAT is the strongest separator
+  (importance 0.44 in the train-vs-test model).
+- **Why it matters:** this is direct evidence for the same-session-leakage explanation of F1. Any validation split
+  made inside the training file keeps the same sessions on both sides, so it cannot fully predict performance on
+  another capture.
+
+### F7. The v1 samples covered only one early stretch of each capture (Stage D0)
+- **Numbers:** in raw train, 9 of 18 classes (benign included) are a single contiguous block, and every v1 class sample
+  lay inside one block. The v1 benign sample is the first 2.6% of a 192,732-row block; DDoS UDP the first 0.3% of its
+  rows (`results/stageD0_blocks.csv`).
+- **Why it matters:** it justifies the move to seeded random sampling (v2), on methodology alone (ADR-008).
+
+### F8. Validation methods compared on v2: a held-out-stretch split is the most realistic, but still optimistic
+- **Numbers (v2 train, RF200; `results/stageD0_validation_comparison.csv`):** benign FPR 4.96% (grouped by identical
+  vector), 6.80% (random), **7.93% (segment-grouped: held-out stretches of each capture)**; macro F1 0.9666 / 0.9655 /
+  0.9456. A block-grouped split (one group per capture block) is not computable, because benign and 8 other classes
+  are a single block. Report-only reference: a v2-trained model on the v2 test subset has benign FPR **11.10%** and
+  macro F1 0.8679 (`results/stageD0_test_v2_metrics.json`).
+- **Why it matters:** holding out whole stretches of a capture is the most honest in-train validation available, and
+  is proposed as the method for future choices (ADR-009, awaiting decision). It narrows, but does not close, the gap to
+  a different capture.
+
+### F9. Without IAT the model loses more on realistic splits (Stage D0)
+- **Numbers:** removing IAT lowers macro F1 from 0.9666 to 0.8227 on the v2 identical-vector split, and from 0.9456 to
+  0.7826 on the segment-grouped split, where benign FPR rises from 7.93% to 13.01%
+  (`results/stageD0_validation_comparison.csv`).
+- **Why it matters:** the model relies on IAT even more than F4 suggested, yet IAT is also the feature that best
+  separates train sessions from test sessions (F6). The Stage D decision on IAT is a real trade-off.
+
+### F10. The ARP Spoofing confusion survives random re-sampling
+- **Numbers:** v2-trained model on the v2 test subset: 95 of the 111 benign false alerts are ARP Spoofing
+  (`results/stageD0_test_v2_metrics.json`). Report only.
+- **Why it matters:** the benign→ARP problem is not an artifact of the first-N sampling. It supports investigating
+  the Stage D hypothesis (rule-based ARP monitor).
+
 ---
 
 ## 2. Figures and tables available
@@ -85,6 +124,16 @@ Last updated: 2026-12-01, after the Stage C review.
 | `results/replay_20261201T092340Z-7e9f/confusion_matrix.png` / `.csv` | 18-class confusion matrix on the test subset (counts, row-normalised colour) | C |
 | `results/replay_20261201T092340Z-7e9f/per_class_report.csv` | per-class precision/recall/F1 on the test subset | C |
 | `results/replay_20261201T092340Z-7e9f/metrics.json` | all Stage C numbers in machine-readable form | C |
+| `results/stageD0_manifest.json` | v2 sampling: seed, method, raw and output SHA-256, raw and sampled rows per class | D0 |
+| `results/stageD0_blocks.csv` | contiguous label blocks per class in raw train/test; v1 coverage of each class | D0 |
+| `results/stageD0_overlap.csv` | raw test rows whose exact vector occurs in raw train, per class | D0 |
+| `results/stageD0_iat_shift.csv` | IAT quartiles train vs test per class, KS statistic | D0 |
+| `results/stageD0_adversarial_auc.csv` | train-vs-test separability (AUC) per class, with and without IAT | D0 |
+| `results/stageD0_iat_position.csv` | correlation of IAT with raw row position inside each class's largest train block | D0 |
+| `results/stageD0_validation_comparison.csv` | v1 vs v2: grouped, random, no-IAT, block-grouped (not computable), segment-grouped | D0 |
+| `results/stageD0_per_class.csv` | per-class precision/recall/F1 for every D0 validation fit | D0 |
+| `results/stageD0_split_coverage.csv` | groups and train/val rows per class for the block and segment splits | D0 |
+| `results/stageD0_test_v2_metrics.json`, `_per_class.csv`, `_confusion_matrix.csv` | v2-trained model on v2 test subset (report only) | D0 |
 
 ### Earlier work (before the IDS stages)
 | path | what it shows |
@@ -98,11 +147,18 @@ Last updated: 2026-12-01, after the Stage C review.
 ## 3. Limitations and threats to validity
 
 - **Sampling.** The v1 samples keep the first N rows per class in raw-file order (≤5,000 train, ≤1,000 test), so each
-  class comes from one contiguous stretch of a capture. Ping Sweep (740 / 186) and Recon VulScan train (2,173) are
+  class comes from one early stretch of a capture (F7). Ping Sweep (740 / 186) and Recon VulScan train (2,173) are
   below the cap. Within-file exact duplicates are 21.7% of train and 28.8% of test (`docs/PROGRESS.md`, Stage 0).
-  Stage D0 builds a seeded random re-sample.
+  The v2 samples (Stage D0) are seeded random samples over each whole capture; Stages A–C results are still v1.
 - **Same-session leakage.** Validation carved from train shares capture sessions with the training rows, so it
-  overstates performance on other captures (F1, F3). Grouping exact duplicates does not fix this.
+  overstates performance on other captures (F1, F3, F6). Grouping exact duplicates does not fix this; holding out
+  stretches of a capture narrows the gap but does not close it (F8).
+- **Few sessions per class.** Most classes are one capture block in each raw file, so no split can hold out a whole
+  session of benign traffic, and all "different session" evidence rests on one train capture and one test capture
+  per class.
+- **Single splits.** Validation numbers are from one fold (fold 0 / one seeded split), with about 1,000 benign
+  validation rows, so a benign FPR has a standard error of roughly 0.7–1 percentage point. No cross-validation spread
+  is reported yet.
 - **Test-set reuse.** The 200-tree setting was chosen by comparing scores on the test subset, so 84.46% is exploratory.
   The Stage C report is for reporting only.
 - **Feature validity.** IAT appears to be a capture-clock artifact (F4). The definitions of the 45 features have not
@@ -156,6 +212,25 @@ A: We don't show a confidence. The model's probability scores are not calibrated
 **Q: Can it run on a Raspberry Pi?**
 A: Not measured yet. On the dev PC it handles about 17,000 records/s in batches and 14 ms per single record, and the
 model adds about 236 MB of RAM (`results/latency_stageB.csv`). Pi measurements are planned for Stage E.
+
+**Q: How do you know train and test are different sessions?**
+A: Three independent checks in Stage D0. A classifier separates train rows from test rows with AUC 0.971
+(`results/stageD0_adversarial_auc.csv`); only 0.84% of raw test rows have an exact copy in raw train, and none of
+those are benign (`results/stageD0_overlap.csv`); and IAT distributions differ strongly per class
+(`results/stageD0_iat_shift.csv`).
+
+**Q: Why did you re-sample the data, and did you choose v2 because it scored better?**
+A: The original samples took the first N rows of each class, so each class came from one early stretch of its capture
+(the benign sample was the first 2.6% of its capture, `results/stageD0_blocks.csv`). We switched to a seeded random
+sample for that methodological reason. The decision was made when Stage D0 was approved, before any v2 test result
+existed; the ADR text was written afterwards and says so (ADR-008). The v2 test
+evaluation was run for reporting only.
+
+**Q: Which validation method do you trust?**
+A: The one that holds out whole stretches of each capture (segment-grouped). It gives a benign FPR of 7.93%, closer
+to the 11.10% on a different capture than the 4.96% from the duplicate-grouped split, but still optimistic
+(`results/stageD0_validation_comparison.csv`). We could not hold out whole sessions, because benign traffic is one
+capture block in the training file.
 
 **Q: Why is the IPS not blocking anything?**
 A: A false block could delay cardiac telemetry, so blocking is a safety issue. The system is detection-only until

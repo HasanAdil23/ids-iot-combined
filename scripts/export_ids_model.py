@@ -26,65 +26,15 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, classification_report, precision_recall_fscore_support
 from sklearn.model_selection import StratifiedGroupKFold, train_test_split
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # make `ids` importable when run as a script
 
-from ids.config import BENIGN_LABEL, MODEL_DIR, RANDOM_STATE, RESULTS_DIR, TRAIN_MULTICLASS  # noqa: E402
+from ids.config import MODEL_DIR, RANDOM_STATE, RESULTS_DIR, TRAIN_MULTICLASS  # noqa: E402
 from ids.model_io import file_sha256, save_bundle  # noqa: E402
 from ids.schema import feature_columns_from_csv, validate_features  # noqa: E402
-
-RF_PARAMS = {"n_estimators": 200, "random_state": RANDOM_STATE, "n_jobs": -1}
-N_SPLITS = 5  # fold 0 of 5 -> about 20% validation
-
-
-def make_rf():
-    return RandomForestClassifier(**RF_PARAMS)
-
-
-def evaluate(y_true, y_pred):
-    """Multiclass metrics plus the two binary operating numbers we care about."""
-    y_true = np.asarray(y_true)
-    y_pred = np.asarray(y_pred)
-    p, r, f1, _ = precision_recall_fscore_support(y_true, y_pred, average="macro", zero_division=0)
-    is_benign = y_true == BENIGN_LABEL
-    return {
-        "accuracy": accuracy_score(y_true, y_pred),
-        "macro_precision": p,
-        "macro_recall": r,
-        "macro_f1": f1,
-        # benign rows predicted as any attack class
-        "benign_fpr": float(np.mean(y_pred[is_benign] != BENIGN_LABEL)),
-        # attack rows predicted as any attack class (right or wrong class)
-        "attack_detection_rate": float(np.mean(y_pred[~is_benign] != BENIGN_LABEL)),
-        "n_val": int(len(y_true)),
-    }
-
-
-def per_class_rows(fit_name, y_true, y_pred):
-    report = classification_report(y_true, y_pred, output_dict=True, zero_division=0)
-    rows = []
-    for label, m in report.items():
-        if isinstance(m, dict) and label not in ("macro avg", "weighted avg"):
-            rows.append({"fit": fit_name, "label": label, "precision": m["precision"],
-                         "recall": m["recall"], "f1": m["f1-score"], "support": int(m["support"])})
-    return rows
-
-
-def fit_and_score(name, X, y, train_idx, val_idx):
-    model = make_rf()
-    start = time.time()
-    model.fit(X.iloc[train_idx], y.iloc[train_idx])
-    fit_s = time.time() - start
-    y_val = y.iloc[val_idx]
-    y_pred = model.predict(X.iloc[val_idx])
-    metrics = evaluate(y_val, y_pred)
-    metrics.update({"fit": name, "n_features": X.shape[1], "n_train": len(train_idx), "fit_seconds": round(fit_s, 2)})
-    print(f"  {name:<28} acc {metrics['accuracy']:.4f}  macroF1 {metrics['macro_f1']:.4f}  "
-          f"benignFPR {metrics['benign_fpr']:.4f}  attackDR {metrics['attack_detection_rate']:.4f}  ({fit_s:.1f}s)")
-    return model, metrics, per_class_rows(name, y_val, y_pred)
+# Helpers moved unchanged to ids/training.py in Stage D0 so the v2 comparison uses identical code.
+from ids.training import N_SPLITS, fit_and_score, make_rf  # noqa: E402
 
 
 def main():

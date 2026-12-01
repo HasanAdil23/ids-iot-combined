@@ -1,0 +1,19 @@
+label,test_raw_rows,in_raw_train_any_class,in_raw_train_same_class,share_in_train
+ARP Spoofing,1744,0,0,0.0
+DDoS ICMP,349699,4375,4375,0.0125
+DDoS Publish Flood,8416,0,0,0.0
+DDoS SYN,172397,29,29,0.0002
+DDoS TCP,182598,5875,5875,0.0322
+DDoS UDP,362070,0,0,0.0
+DoS Connect Flood,45047,0,0,0.0
+DoS ICMP,98432,2259,2259,0.0229
+DoS Publish Flood,8505,0,0,0.0
+DoS SYN,98595,1,1,0.0
+DoS TCP,82096,251,251,0.0031
+DoS UDP,137553,0,0,0.0
+Malformed Data,1747,0,0,0.0
+OS Scan,3834,0,0,0.0
+Ping Sweep,186,0,0,0.0
+Port Scan,22622,743,743,0.0328
+Recon VulScan,1034,0,0,0.0
+benign,37607,0,0,0.0

@@ -1,0 +1,37 @@
+,groups,dataset,split,computable,train_rows,val_rows,val_share
+ARP Spoofing,1,v2,d_block_grouped,False,,,
+DDoS ICMP,7,v2,d_block_grouped,True,,,
+DDoS Publish Flood,1,v2,d_block_grouped,False,,,
+DDoS SYN,4,v2,d_block_grouped,True,,,
+DDoS TCP,4,v2,d_block_grouped,True,,,
+DDoS UDP,6,v2,d_block_grouped,True,,,
+DoS Connect Flood,2,v2,d_block_grouped,True,,,
+DoS ICMP,4,v2,d_block_grouped,True,,,
+DoS Publish Flood,1,v2,d_block_grouped,False,,,
+DoS SYN,3,v2,d_block_grouped,True,,,
+DoS TCP,4,v2,d_block_grouped,True,,,
+DoS UDP,2,v2,d_block_grouped,True,,,
+Malformed Data,1,v2,d_block_grouped,False,,,
+OS Scan,1,v2,d_block_grouped,False,,,
+Ping Sweep,1,v2,d_block_grouped,False,,,
+Port Scan,1,v2,d_block_grouped,False,,,
+Recon VulScan,1,v2,d_block_grouped,False,,,
+benign,1,v2,d_block_grouped,False,,,
+ARP Spoofing,10,v2,e_segment_grouped,,3984.0,1016.0,0.203
+DDoS ICMP,70,v2,e_segment_grouped,,4064.0,936.0,0.187
+DDoS Publish Flood,10,v2,e_segment_grouped,,4022.0,978.0,0.196
+DDoS SYN,40,v2,e_segment_grouped,,3983.0,1017.0,0.203
+DDoS TCP,40,v2,e_segment_grouped,,4011.0,989.0,0.198
+DDoS UDP,60,v2,e_segment_grouped,,3933.0,1067.0,0.213
+DoS Connect Flood,20,v2,e_segment_grouped,,3962.0,1038.0,0.208
+DoS ICMP,40,v2,e_segment_grouped,,4007.0,993.0,0.199
+DoS Publish Flood,10,v2,e_segment_grouped,,4021.0,979.0,0.196
+DoS SYN,30,v2,e_segment_grouped,,3752.0,1248.0,0.25
+DoS TCP,40,v2,e_segment_grouped,,4036.0,964.0,0.193
+DoS UDP,20,v2,e_segment_grouped,,4256.0,744.0,0.149
+Malformed Data,10,v2,e_segment_grouped,,3993.0,1007.0,0.201
+OS Scan,10,v2,e_segment_grouped,,3978.0,1022.0,0.204
+Ping Sweep,10,v2,e_segment_grouped,,592.0,148.0,0.2
+Port Scan,10,v2,e_segment_grouped,,4041.0,959.0,0.192
+Recon VulScan,10,v2,e_segment_grouped,,1739.0,434.0,0.2
+benign,10,v2,e_segment_grouped,,4016.0,984.0,0.197

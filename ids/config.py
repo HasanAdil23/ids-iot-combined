@@ -8,6 +8,13 @@ PROCESSED_DIR = REPO_ROOT / "data" / "processed" / "ciciomt2024"
 TRAIN_MULTICLASS = PROCESSED_DIR / "train_multiclass.csv"
 TEST_MULTICLASS = PROCESSED_DIR / "test_multiclass.csv"
 
+# Stage D0: raw files (read-only, chunked) and the seeded random v2 samples built from them.
+RAW_DIR = REPO_ROOT / "data" / "raw" / "kaggle_ciciomt2024"
+RAW_TRAIN = RAW_DIR / "train.csv"
+RAW_TEST = RAW_DIR / "test.csv"
+TRAIN_MULTICLASS_V2 = PROCESSED_DIR / "train_multiclass_v2.csv"
+TEST_MULTICLASS_V2 = PROCESSED_DIR / "test_multiclass_v2.csv"
+
 MODEL_DIR = REPO_ROOT / "models"
 RESULTS_DIR = REPO_ROOT / "results"
 
