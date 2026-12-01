@@ -208,3 +208,102 @@ conda run -n ciciomt python <scratch>/audit3.py   # dups per class, train/test o
 - ~~pytest needs installing~~ Resolved: pytest 9.1.1 installed in `ciciomt` (2026-12-01). sklearn/numpy/pandas unchanged.
 - ~~Untracked tuning/importance scripts~~ Resolved: committed by the user in `84b2a56`.
 - First-N-in-file-order sampling: parked. Becomes Stage D0 (random resample into `*_v2.csv`). See the roadmap.
+
+---
+
+## Stage A: model packaging (2026-12-01)
+
+### Done
+- **Housekeeping:**
+  - pytest 9.1.1 installed in `ciciomt`;
+  - the user committed the tuning/importance scripts in `84b2a56`;
+  - Stage D0 added to the roadmap;
+  - `experiment_feature_selection.py` marked not present (commit `ab3b514`).
+- **`ids/config.py`:** repo-relative paths, `RANDOM_STATE=42`, `LABEL_COLUMNS`.
+- **`ids/schema.py`:** `feature_columns_from_csv`, `feature_hash`, `validate_features` and `SchemaError`. It rejects
+  missing columns, unknown extra columns, non-numeric or bool columns, and NaN/inf. It reorders to the contract order.
+- **`ids/model_io.py`:** `save_bundle` / `load_bundle`. Loading checks the model file's SHA-256, `feature_names_in_`
+  and `classes_` against the meta, and warns on a library version mismatch.
+- **`scripts/export_ids_model.py`:** duplicate report, grouped + random splits, three validation fits, two saved bundles.
+- **`tests/`:** 15 tests (schema, bundle integrity, version warning, fresh-process prediction parity on the real bundle).
+- **`DECISIONS.md`:** ADR-001 (grouped split), ADR-002 (two bundles; no-IAT is report-only), ADR-003 (bundle format).
+
+### Commands run
+```
+conda install -n ciciomt -y pytest                         # -> pytest 9.1.1
+conda run -n ciciomt python scripts/export_ids_model.py    # ~60 s wall time
+conda run -n ciciomt python -m pytest -q                   # 15 passed in 5.34s
+```
+
+### Results (validation inside `train_multiclass.csv`; the test file was not read)
+
+Duplicates (`results/stageA_duplicates_per_class.csv`): there are 82,913 rows and 64,887 unique vectors.
+
+| label | rows | unique | dup rows | largest group |
+|---|---|---|---|---|
+| ARP Spoofing | 5000 | 4966 | 34 | 4 |
+| DDoS ICMP | 5000 | 159 | 4841 | 637 |
+| DDoS Publish Flood | 5000 | 5000 | 0 | 1 |
+| DDoS SYN | 5000 | 4955 | 45 | 12 |
+| DDoS TCP | 5000 | 2080 | 2920 | 155 |
+| DDoS UDP | 5000 | 5000 | 0 | 1 |
+| DoS Connect Flood | 5000 | 5000 | 0 | 1 |
+| DoS ICMP | 5000 | 401 | 4599 | 178 |
+| DoS Publish Flood | 5000 | 5000 | 0 | 1 |
+| DoS SYN | 5000 | 3150 | 1850 | 69 |
+| DoS TCP | 5000 | 2804 | 2196 | 169 |
+| DoS UDP | 5000 | 5000 | 0 | 1 |
+| Malformed Data | 5000 | 5000 | 0 | 1 |
+| OS Scan | 5000 | 4218 | 782 | 47 |
+| Ping Sweep | 740 | 689 | 51 | 4 |
+| Port Scan | 5000 | 4433 | 567 | 12 |
+| Recon VulScan | 2173 | 2032 | 141 | 47 |
+| benign | 5000 | 5000 | 0 | 1 |
+
+Grouped split (StratifiedGroupKFold fold 0):
+- train 66,453 / val 16,460, with 0 groups on both sides;
+- validation share per class: 18–21% for most classes, but DDoS ICMP 26.9% and DoS ICMP 13.0%.
+
+Random split: in 3,856 of 16,583 validation rows (23.3%), the exact same vector is also in train.
+
+`results/stageA_validation_summary.csv`:
+
+| fit | features | accuracy | macro P | macro R | macro F1 | benign FPR | attack detection rate |
+|---|---|---|---|---|---|---|---|
+| a: grouped split | 45 | 0.9790 | 0.9751 | 0.9698 | **0.9723** | **0.0433** | 0.9962 |
+| b: random split (comparison) | 45 | 0.9779 | 0.9708 | 0.9644 | 0.9673 | 0.0540 | 0.9969 |
+| c: grouped split, no IAT | 44 | 0.8906 | 0.8790 | 0.8805 | 0.8785 | 0.0768 | 0.9938 |
+
+Benign FPR = the share of benign validation rows predicted as any attack class (1,015 benign validation rows).
+Per-class F1 is in `results/stageA_per_class.csv`. Without IAT, the flood classes drop the most:
+- DoS ICMP 0.999 → 0.741;
+- DoS UDP 0.998 → 0.790;
+- DDoS UDP 0.998 → 0.800;
+- DDoS TCP and DoS TCP 1.000 → 0.809;
+- DDoS ICMP 1.000 → 0.849.
+
+Bundles:
+
+| bundle | role | rows fit | size | sha256 (prefix) |
+|---|---|---|---|---|
+| `rf200_trainval` | selection | 66,453 | 20.2 MB | 6553e0fcb578 |
+| `rf200_full` | deployable (replay) | 82,913 | 23.53 MB | cd87f2458b8b |
+
+Feature hash: `fb55f808ff0c9732ee7304f1464d33ff075fa6c58227a85d88b4faeba17470f3`. It equals the hash of the train and
+test multiclass headers, and a test checks this. 23.5 MB on disk is fine for a Raspberry Pi, but the RAM it needs once
+loaded has not been measured (Stage B/E).
+
+### Interpretation / open issues
+- **Validation is much higher than the earlier test score.** Grouped validation gives accuracy 0.979 / macro F1 0.972.
+  The earlier exploratory run on the sampled 17,186-row test subset gave 84.46% / 83.04% (handoff, not re-run here).
+  For example, DDoS vs DoS Publish Flood is F1 1.000 on validation, but it was the largest confusion on test (738).
+  The most likely reason: validation rows come from the same capture stretches as the training rows (the
+  first-N-rows sampling, plus per-class IAT clock values; see Stage 0). Test rows come from different captures, with
+  shifted IAT values. **So the in-train validation score is optimistic.** It is fine for comparing configurations, but
+  it is not an estimate of performance on new traffic. Stages D0/D should address this.
+- Removing IAT costs about 9 points of macro F1 on validation, so the model leans on it heavily. This is consistent
+  with the Stage 0 artifact hypothesis but doesn't prove it. The decision is deferred to Stage D.
+- The benign FPR on validation is 4.3% (44 of 1,015) even in this favourable setting. The wrong predictions were
+  ARP Spoofing 27, OS Scan 9, Malformed Data 5, Ping Sweep 2 and Recon VulScan 1, from `rf200_trainval` on the grouped
+  validation rows (a one-off scratch check). This is the same pattern as the handoff (benign → ARP Spoofing).
+- `rf200_full` is the replay model for Stages B/C, as instructed. It still uses IAT.
